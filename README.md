@@ -37,7 +37,7 @@ A browser strategy war game in one file (`index.html`). There's nothing to insta
   - Isolationists may go neutral.
 
   You can betray your own alliance from the World tab.
-- **Goal.** Conquer the world (or 75% / 60% of it, if you pick that setting). The game has a hard time limit of 20–90 minutes. When time runs out, the alliance holding the most land wins.
+- **Goal.** Your own home nation must conquer the world (or 75% / 60% of it, if you pick that setting). Your alliance getting there is not enough: once it dominates the map, the game tells you to turn on your allies and take their land too. The top bar shows your nation's share next to your alliance's. The game has a hard time limit of 20–90 minutes. When time runs out, you win only if your nation holds more land than any other alliance and any single ally.
 - **Autosave.** The game saves to the browser after every game month and whenever you refresh or close the page. When you reopen it, it picks up where you left off. Saves stay on the device and browser where you played and don't sync between devices.
 
 ## Ways to make it faster

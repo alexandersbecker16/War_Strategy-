@@ -160,7 +160,8 @@ details.fold[open]{padding-bottom:10px}
       <span class="pill" id="hDiff"></span>
       <span class="stat">Date <b id="hDate">—</b></span>
       <span class="stat" id="hClockWrap">Clock <b id="hClock">—</b></span>
-      <span class="stat">Your land <b id="hShare">—</b></span>
+      <span class="stat">Your nation <b id="hNation">—</b></span>
+      <span class="stat">Alliance <b id="hShare">—</b></span>
       <div class="seg" id="speed" aria-label="Game speed">
         <button data-sp="0" title="Pause (space)">❚❚</button>
         <button data-sp="1">1×</button>
@@ -1007,22 +1008,34 @@ function doBetray(T,dest,expel,victim){
 /* ---------- end conditions ---------- */
 function allianceCells(){const t={};for(const c of G.countries)if(c.alive)t[c.alliance]=(t[c.alliance]||0)+c.cells;return t}
 function landTotal(){let n=0;for(const c of G.countries)n+=c.cells;return n}
+// You win only when your own home nation holds the victory share of the world. Your alliance reaching it is
+// not enough: you then have to turn on your allies and take their land too.
+const nationShare=()=>{const me=G.countries[G.playerCountry];return me&&me.alive?me.cells/Math.max(1,landTotal())*100:0};
 function checkEnd(){
-  if(G.over)return;const t=allianceCells(),tot=landTotal();
+  if(G.over)return;const t=allianceCells(),tot=landTotal(),goal=Math.min(99,G.settings.win)-1e-9;
+  if(nationShare()>=goal){endGame('victory',G.playerAlliance);return}
   const alive=G.alliances.filter(a=>a.alive);
-  for(const a of alive){if((t[a.id]||0)/tot*100>=Math.min(99,G.settings.win)-1e-9||alive.length===1){endGame(a.id===G.playerAlliance?'victory':'loss',a.id);return}}
+  for(const a of alive){if(a.id===G.playerAlliance)continue;if((t[a.id]||0)/tot*100>=goal||alive.length===1){endGame('loss',a.id);return}}
+  if(!G.allyPhase&&!G.autopilot&&(alive.length===1||(t[G.playerAlliance]||0)/tot*100>=goal)){G.allyPhase=true;const me=G.countries[G.playerCountry];
+    addLog(`The ${G.alliances[G.playerAlliance].name} dominates the world, but ${me.name} holds only ${nationShare().toFixed(1)}%. Turn on your allies.`,'p big');
+    notify('Your alliance rules the world, but you don\'t yet',`<p>The <b>${esc(G.alliances[G.playerAlliance].name)}</b> now dominates the map, but the war isn't over until <b>${esc(me.name)}</b> itself holds ${G.settings.win}% of the world. Right now it holds <b>${nationShare().toFixed(1)}%</b>.</p><p class="small muted">Tap one of your allies on the map and choose <i>Declare war on ally</i>, or use the button in its Intel file. Its land is yours to take.</p>`)}
   if(G.turn>=MAX_MONTHS)endGame('time');
 }
 function endGame(kind,winner){
   if(G.over)return;const t=allianceCells(),tot=landTotal();
   if(winner===undefined){let bv=-1;for(const a of G.alliances)if(a.alive&&(t[a.id]||0)>bv){bv=t[a.id];winner=a.id}}
-  if(kind==='time')kind=winner===G.playerAlliance?'victory':'loss';
+  const me=G.countries[G.playerCountry],myN=me&&me.alive?me.cells:0;
+  // time out: you win only if your own nation is bigger than every other alliance and every one of your allies
+  if(kind==='time'){let best=0;for(const a of G.alliances)if(a.alive&&a.id!==G.playerAlliance)best=Math.max(best,t[a.id]||0);
+    for(const c of members(G.playerAlliance))if(c.id!==G.playerCountry)best=Math.max(best,c.cells);
+    kind=myN>best?'victory':'loss';if(kind==='victory')winner=G.playerAlliance}
   G.over={kind,winner,turn:G.turn};G.running=false;
   const W=G.alliances[winner];
   const rows=G.alliances.filter(a=>t[a.id]).sort((x,y)=>t[y.id]-t[x.id]).map(a=>`<tr><td><span class="sw" style="background:${allyColor(a)}"></span> ${esc(a.name)}${a.id===G.playerAlliance?' <span class="pill you">you</span>':''}</td><td class="n">${t[a.id]} streets</td><td class="n">${(t[a.id]/tot*100).toFixed(1)}%</td></tr>`).join('');
   const title=kind==='victory'?'Victory':kind==='defeat'?'Defeat':'The war is over';
-  const msg=kind==='victory'?`Your <b>${esc(W.name)}</b> rules the world.`:kind==='defeat'?'Your alliance has been destroyed.':`The <b>${esc(W.name)}</b> won the war.`;
-  addLog(`${title}: ${W?W.name:''}`,'big');
+  const myPct=(myN/Math.max(1,tot)*100).toFixed(1);
+  const msg=kind==='victory'?`Your nation <b>${esc(me.name)}</b> rules the world with ${myPct}% of it.`:kind==='defeat'?'Your alliance has been destroyed.':winner===G.playerAlliance?`Time ran out before <b>${esc(me.name)}</b> could take the world. Your alliance holds the most land, but your own nation has only ${myPct}%.`:`The <b>${esc(W.name)}</b> won the war.`;
+  addLog(`${title}: ${kind==='victory'?me.name:W?W.name:''}`,'big');
   notify(title,`<p>${msg}</p><p class="muted small">${dateStr(G.turn)} · ${fmtClock(G.elapsed)} played</p><table>${rows}</table>`,[{label:'Keep looking',fn:()=>{}},{label:'New game',cls:'primary',fn:()=>newGamePrompt(true)}]);
   save();
 }
@@ -1284,7 +1297,7 @@ document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textar
 $('#btnMenu').onclick=()=>{
   const wasRunning=G.running;G.running=false;syncSpeed();
   notify('Game menu',`<p class="small">Saved automatically to this browser · ${dateStr(G.turn)} · seed ${G.seed}</p>
-    <dl class="kv"><dt>Difficulty</dt><dd>${DIF().name}</dd><dt>Economy</dt><dd>${ECOND().name}</dd><dt>Doctrine</dt><dd>${MILD().name}</dd><dt>Foreign policy</dt><dd>${FPD().name}</dd><dt>Victory</dt><dd>${G.settings.win}% of the world</dd><dt>Time limit</dt><dd>${G.settings.len} min</dd></dl>`,
+    <dl class="kv"><dt>Difficulty</dt><dd>${DIF().name}</dd><dt>Economy</dt><dd>${ECOND().name}</dd><dt>Doctrine</dt><dd>${MILD().name}</dd><dt>Foreign policy</dt><dd>${FPD().name}</dd><dt>Victory</dt><dd>Your nation holds ${G.settings.win}% of the world</dd><dt>Time limit</dt><dd>${G.settings.len} min</dd></dl>`,
     [{label:'New game',cls:'danger',fn:()=>newGamePrompt()},{label:'Resume',cls:'primary',fn:()=>{if(wasRunning){G.running=true;syncSpeed()}}}]);
 };
 function newGamePrompt(skip){
@@ -1303,7 +1316,7 @@ function refreshUI(){
   if(!G||!G.started)return;
   $('#hDate').textContent=dateStr(G.turn);
   {const d=G.settings.difficulty||'medium';const h=$('#hDiff');h.textContent=DIF().name;h.className='pill d-'+d}
-  $('#hShare').textContent=shareOf(G.playerAlliance).toFixed(1)+'%';
+  $('#hShare').textContent=shareOf(G.playerAlliance).toFixed(1)+'%';$('#hNation').textContent=nationShare().toFixed(1)+'% / '+G.settings.win+'%';
   updateClock();legend();renderPanel();syncSpeed();if(popCell>=0&&!$('#pop').hidden&&G.owner[popCell]>=0)showPop(popCell);
 }
 function updateClock(){const left=G.settings.len*60000-G.elapsed;$('#hClock').textContent=fmtClock(left)+' left';$('#hClockWrap').classList.toggle('warn',left<5*60000)}
@@ -1515,7 +1528,7 @@ function renderLogTab(el){el.innerHTML=`<div class="log">${G.log.map(l=>`<div cl
 function renderGuide(el){
   el.innerHTML=`<h2>How to play</h2>
   <ol class="small">
-    <li><b>Goal:</b> your alliance must control ${G.settings.win}% of the world's streets before the ${G.settings.len}-minute clock runs out. When time runs out, the alliance with the most land wins.</li>
+    <li><b>Goal:</b> your own home nation must control ${G.settings.win}% of the world's streets before the ${G.settings.len}-minute clock runs out. Your alliance winning is not enough: once the enemies are gone, declare war on your allies and take their land too. When time runs out, you win only if your nation holds more land than any other alliance and any one of your allies.</li>
     <li><b>Budget balance:</b> military money buys troops, science makes every troop stronger, economy grows the income that pays for both. Each line has diminishing returns (recruiting saturates, research gets dearer, a maturing economy grows slower), so an all-military budget falls behind a mixed one within months. The Command tab projects your alliance's strength for your budget next to single-line budgets. The best mix depends on the nation: poor, populous nations get the most soldiers per dollar, while rich nations research fastest because research has a fixed price. Leave <i>tailor each nation's budget</i> on and each member uses its best mix. The Intel tab ranks every nation by wealth.</li>
     <li><b>Allies can turn on each other:</b> any nation can declare war on anyone, even its own ally. Computer nations sometimes attack a much weaker ally next door, especially Opportunists and alliances with no outside enemies left. The alliance then fractures by foreign policy.</li>
     <li><b>Weapons program:</b> on <i>Automatic</i> (the default), science is saved at peace and turned into troops at war, with extra conversions for any member about to be overrun. Rich nations get the most troops per point of science, so for them a big Science budget is also the fastest way to a big army. Move the Convert slider to set the rate yourself.</li>
@@ -1583,7 +1596,7 @@ function startGame(){
   const me=G.countries[G.playerCountry];
   addLog(`Campaign begins. You command the ${G.alliances[G.playerAlliance].name} from ${me.name}.`,'p big');
   enterGame();save();
-  notify('Orders, Commander',`<p>You lead the <b>${esc(G.alliances[G.playerAlliance].name)}</b> from <b>${esc(me.name)}</b>. Conquer ${G.settings.win}% of the world's streets within ${G.settings.len} minutes. Difficulty: <b>${DIF().name}</b>.</p>
+  notify('Orders, Commander',`<p>You lead the <b>${esc(G.alliances[G.playerAlliance].name)}</b> from <b>${esc(me.name)}</b>. Your own nation must hold ${G.settings.win}% of the world's streets within ${G.settings.len} minutes. Your allies help you get there, but in the end you'll have to take their land too. Difficulty: <b>${DIF().name}</b>.</p>
    <ul class="small"><li>Set your budget in <b>Command</b>.</li><li>Tap your nations, then enemies, to direct attacks. Idle members fight on their own.</li><li>Press a speed button (or space) to start the clock.</li></ul>`,
    [{label:'Take command',cls:'primary',fn:()=>{G.running=true;G.speed=1;syncSpeed()}}]);
 }
