@@ -13,6 +13,7 @@
   --home:#a259ff; --home-ink:#c9a2ff;
   --ink:#dbe6f0; --muted:#8398ad; --amber:#f2b33d; --red:#ff6159; --green:#47c98b;
   --display:'Chakra Petch',system-ui,sans-serif; --body:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  --r:6px;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -27,15 +28,17 @@ header{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:8px 
 .stat{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
 .stat b{color:var(--ink);font-weight:600}
 .stat.warn b{color:var(--red)}
-.seg{display:flex;border:1px solid var(--line);border-radius:3px;overflow:hidden}
-.seg button{background:transparent;color:var(--muted);border:0;border-right:1px solid var(--line);font:600 12px var(--mono);padding:6px 9px;cursor:pointer;min-width:34px}
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.seg button{background:transparent;color:var(--muted);border:0;border-right:1px solid var(--line);font:600 12px var(--mono);padding:6px 9px;cursor:pointer;min-width:34px;transition:background .15s,color .15s}
+.seg button:hover:not(.on){background:var(--raised);color:var(--ink)}
 .seg button:last-child{border-right:0}
 .seg button.on{background:var(--amber);color:#1b1204}
 main{flex:1;display:flex;min-height:0}
 #mapWrap{position:relative;flex:1;min-width:0;background:var(--ocean)}
 #map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
 #zoom{position:absolute;right:max(10px,env(safe-area-inset-right,0px));bottom:10px;display:flex;flex-direction:column;gap:4px}
-#zoom button{width:34px;height:34px;background:rgba(14,27,41,.92);border:1px solid var(--line);color:var(--ink);font:600 16px var(--mono);border-radius:3px;cursor:pointer}
+#zoom button{width:36px;height:36px;background:rgba(14,27,41,.92);border:1px solid var(--line);color:var(--ink);font:600 16px var(--mono);border-radius:var(--r);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);transition:border-color .15s}
+#zoom button:hover{border-color:var(--muted)}
 #pop{position:absolute;z-index:6;width:248px;max-width:calc(100% - 16px);background:rgba(12,22,34,.97);border:1px solid var(--line);border-top:3px solid var(--pc,var(--amber));border-radius:4px;padding:10px 12px 12px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:13px}
 #pop h2{font-size:16px;padding-right:22px}
 #pop .x{position:absolute;right:6px;top:6px;background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;line-height:1;padding:2px 6px}
@@ -43,35 +46,38 @@ main{flex:1;display:flex;min-height:0}
 #pop .btn{flex:1}
 #tip{position:absolute;pointer-events:none;background:rgba(10,19,30,.95);border:1px solid var(--line);padding:6px 9px;font-size:12px;border-radius:3px;max-width:260px;z-index:5}
 #tip .st{font-family:var(--mono);color:var(--amber)}
-#legend{position:absolute;left:10px;top:10px;font:11px var(--mono);color:var(--muted);background:rgba(10,19,30,.78);padding:6px 8px;border:1px solid var(--line);border-radius:3px;max-width:60%}
+#legend{position:absolute;left:10px;top:10px;font:11px var(--mono);color:var(--muted);background:rgba(10,19,30,.82);backdrop-filter:blur(4px);padding:6px 9px;border:1px solid var(--line);border-radius:var(--r);max-width:60%;line-height:1.7}
 #legend span{display:inline-flex;align-items:center;gap:4px;margin-right:8px;white-space:nowrap}
 #legend em{width:9px;height:9px;display:inline-block;font-style:normal}
 #side{width:390px;flex:none;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
 .tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
 .tabs button{flex:1;background:transparent;border:0;border-bottom:2px solid transparent;color:var(--muted);font:600 12px var(--display);letter-spacing:.08em;text-transform:uppercase;padding:11px 8px;cursor:pointer;white-space:nowrap}
+.tabs button:hover{color:var(--ink)}
 .tabs button.on{color:var(--ink);border-bottom-color:var(--amber)}
 .body{flex:1;overflow:auto;padding:14px 16px 24px}
 h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:0;text-wrap:balance}
 h2{font-size:17px}
-h3{font-size:12px;color:var(--muted);letter-spacing:.12em;margin:18px 0 8px}
+h3{font-size:12px;color:var(--muted);letter-spacing:.12em;margin:22px 0 8px}
 p{margin:6px 0}
 .muted{color:var(--muted)}
 .small{font-size:12px}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 label.f{display:grid;gap:4px;margin:10px 0}
 label.f>span{font:600 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-select,input[type=text]{background:var(--raised);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:8px;font:14px var(--body);width:100%}
+select,input[type=text]{background:var(--raised);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:8px;font:14px var(--body);width:100%;cursor:pointer}
+select:hover{border-color:var(--muted)}
 .desc{font-size:12px;color:var(--muted);min-height:1.2em}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
-.btn{font:600 12px var(--display);letter-spacing:.08em;text-transform:uppercase;background:var(--raised);border:1px solid var(--line);color:var(--ink);padding:8px 12px;border-radius:3px;cursor:pointer}
+.btn{font:600 12px var(--display);letter-spacing:.08em;text-transform:uppercase;background:var(--raised);border:1px solid var(--line);color:var(--ink);padding:8px 12px;border-radius:var(--r);cursor:pointer;transition:border-color .15s,background .15s,filter .15s}
 .btn:hover{border-color:var(--muted)}
 .btn.primary{background:var(--amber);border-color:var(--amber);color:#1b1204}
+.btn.primary:hover{filter:brightness(1.08)}
 .btn.danger{color:var(--red);border-color:rgba(255,97,89,.5)}
 .btn.sm{padding:5px 8px;font-size:11px}
 .btn:disabled{opacity:.4;cursor:default}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.card{border:1px solid var(--line);background:var(--raised);border-radius:4px;padding:10px 12px;margin:10px 0}
+.card{border:1px solid var(--line);background:var(--raised);border-radius:var(--r);padding:10px 12px;margin:10px 0}
 .you{border-color:rgba(242,179,61,.55)}
 .sw{width:11px;height:11px;border-radius:2px;display:inline-block;flex:none}
 .list{display:grid;gap:2px}
@@ -104,9 +110,34 @@ th{font:600 10px var(--display);letter-spacing:.1em;text-transform:uppercase;col
 td.n{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums}
 ol,ul{padding-left:20px;margin:6px 0} li{margin:4px 0}
 #modalBg{position:fixed;inset:0;background:rgba(3,8,14,.7);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
-#modal{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--amber);border-radius:4px;max-width:520px;width:100%;max-height:86vh;overflow:auto;padding:18px 20px}
+#modal{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--amber);border-radius:var(--r);box-shadow:0 18px 50px rgba(0,0,0,.55);max-width:520px;width:100%;max-height:86vh;overflow:auto;padding:18px 20px}
 #modal .row{margin-top:14px;justify-content:flex-end}
-#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--raised);border:1px solid var(--line);padding:8px 14px;border-radius:3px;font-size:13px;z-index:30;max-width:90vw}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--raised);border:1px solid var(--line);padding:9px 16px;border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:13px;z-index:30;max-width:90vw}
+/* difficulty picker */
+.diff{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.diff button{display:grid;gap:2px;padding:9px 4px;background:var(--raised);border:1px solid var(--line);border-radius:var(--r);color:var(--ink);cursor:pointer;text-align:center;transition:border-color .15s,background .15s}
+.diff button b{font:700 13px var(--display);letter-spacing:.06em;text-transform:uppercase}
+.diff button small{font:10px var(--mono);color:var(--muted)}
+.diff button:hover{border-color:var(--muted)}
+.diff button.on{border-color:var(--dc);background:color-mix(in srgb,var(--dc) 16%,var(--raised));box-shadow:inset 0 -3px 0 var(--dc)}
+.diff [data-d=easy],.pill.d-easy{--dc:var(--green)} .diff [data-d=medium],.pill.d-medium{--dc:#3f8efc}
+.diff [data-d=hard],.pill.d-hard{--dc:var(--amber)} .diff [data-d=expert],.pill.d-expert{--dc:var(--red)}
+.pill[class*=d-]{color:var(--dc);border-color:var(--dc);text-transform:uppercase;letter-spacing:.06em}
+/* collapsible sections */
+details.fold{border:1px solid var(--line);border-radius:var(--r);margin:12px 0;padding:0 12px}
+details.fold>summary{cursor:pointer;list-style:none;padding:10px 0;font:600 12px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::before{content:'▸';display:inline-block;width:14px;color:var(--amber);transition:transform .15s}
+details.fold[open]>summary::before{transform:rotate(90deg)}
+details.fold>summary .small{text-transform:none;letter-spacing:0;font-family:var(--body);font-weight:400}
+details.fold[open]{padding-bottom:10px}
+/* sticky action bar on the setup screen */
+.actions{position:sticky;bottom:-24px;display:flex;gap:8px;margin:14px -16px -24px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
+.actions .btn{white-space:nowrap;padding:10px 12px;letter-spacing:.05em}
+.actions #bStart{margin-left:auto;flex:1;max-width:220px}
+/* scrollbars */
+.body{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.body::-webkit-scrollbar{width:8px}.body::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
 @media (max-width:820px){
   body{overflow:auto}
   #app{height:auto;min-height:100%}
@@ -115,7 +146,9 @@ ol,ul{padding-left:20px;margin:6px 0} li{margin:4px 0}
   #side{width:auto;border-left:0;border-top:1px solid var(--line)}
   .body{overflow:visible;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
   #hud{margin-left:0;width:100%}
+  .actions{bottom:0}
 }
+@media (max-width:420px){.diff{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -124,6 +157,7 @@ ol,ul{padding-left:20px;margin:6px 0} li{margin:4px 0}
   <header>
     <div class="brand"><i></i>Iron Meridian</div>
     <div id="hud" hidden>
+      <span class="pill" id="hDiff"></span>
       <span class="stat">Date <b id="hDate">—</b></span>
       <span class="stat" id="hClockWrap">Clock <b id="hClock">—</b></span>
       <span class="stat">Your land <b id="hShare">—</b></span>
@@ -154,32 +188,47 @@ ol,ul{padding-left:20px;margin:6px 0} li{margin:4px 0}
         <button data-tab="guide">Guide</button>
       </div>
       <div class="body" id="setup">
-        <h2>Draft the world</h2>
-        <p class="muted small">The real world map is carved into random nations. Every nation starts with exactly the same population, income, science and military, and every alliance has the same number of nations. A nation's modern demographic bloc (North Atlantic, East Asia, the Gulf, Sub-Saharan Africa and so on) sets its growth rate and foreign policy. Your home nation is shown in purple.</p>
+        <h2>New campaign</h2>
+        <p class="muted small">The real world map is carved into random nations that all start equal. You lead one alliance; the computer runs the rest.</p>
+        <h3>Difficulty</h3>
+        <div class="diff" id="sDiff" role="radiogroup" aria-label="Difficulty">
+          <button type="button" role="radio" data-d="easy"><b>Easy</b><small>Relaxed</small></button>
+          <button type="button" role="radio" data-d="medium"><b>Medium</b><small>Standard</small></button>
+          <button type="button" role="radio" data-d="hard"><b>Hard</b><small>Tough</small></button>
+          <button type="button" role="radio" data-d="expert"><b>Expert</b><small>Brutal</small></button>
+        </div>
+        <div class="desc" id="dDiff" style="margin-top:8px"></div>
+        <h3>Map</h3>
         <div class="grid2">
           <label class="f"><span>Map size</span><select id="sMap"><option value="small">Small (fast)</option><option value="medium">Medium (HD)</option><option value="large">Large (HD)</option><option value="huge">Huge (ultra HD)</option><option value="ultra" selected>Ultra (4K, 640×290)</option></select></label>
           <label class="f"><span>Nations</span><select id="sCountries"><option>20</option><option>28</option><option selected>36</option><option>48</option></select></label>
           <label class="f"><span>Alliances</span><select id="sAlliances"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
           <label class="f"><span>Time limit</span><select id="sLen"><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90" selected>90 min</option></select></label>
         </div>
-        <label class="f"><span>World economic policy</span><select id="sEcon"></select><div class="desc" id="dEcon"></div></label>
-        <label class="f"><span>World military doctrine</span><select id="sMil"></select><div class="desc" id="dMil"></div></label>
-        <label class="f"><span>World foreign policy</span><select id="sFp"></select><div class="desc" id="dFp"></div></label>
-        <div class="grid2">
-          <label class="f"><span>Victory</span><select id="sWin"><option value="100" selected>Conquer 100%</option><option value="75">Dominate 75%</option><option value="60">Hegemony 60%</option></select></label>
-          <label class="f"><span>Surrender at</span><select id="sCap"><option value="0.25" selected>25% left</option><option value="0.4">40% left (fast)</option></select></label>
-        </div>
-        <label class="f"><span>Clock</span><select id="sClock"><option value="strict" selected>Runs while paused (hard limit)</option><option value="play">Stops while paused</option></select></label>
+        <h3>Your nation</h3>
         <div class="card home" id="youCard"></div>
         <label class="f"><span>Your nation's economy</span><select id="sMyEcon"></select><div class="desc" id="dMyEcon"></div></label>
-        <h3>Alliances at the start</h3>
-        <div id="alliPreview"></div>
-        <div class="row" style="margin-top:14px">
+        <details class="fold">
+          <summary>World rules <span class="muted small">· economy, doctrine, diplomacy, victory</span></summary>
+          <label class="f"><span>World economic policy</span><select id="sEcon"></select><div class="desc" id="dEcon"></div></label>
+          <label class="f"><span>World military doctrine</span><select id="sMil"></select><div class="desc" id="dMil"></div></label>
+          <label class="f"><span>World foreign policy</span><select id="sFp"></select><div class="desc" id="dFp"></div></label>
+          <div class="grid2">
+            <label class="f"><span>Victory</span><select id="sWin"><option value="100" selected>Conquer 100%</option><option value="75">Dominate 75%</option><option value="60">Hegemony 60%</option></select></label>
+            <label class="f"><span>Surrender at</span><select id="sCap"><option value="0.25" selected>25% left</option><option value="0.4">40% left (fast)</option></select></label>
+          </div>
+          <label class="f"><span>Clock</span><select id="sClock"><option value="strict" selected>Runs while paused (hard limit)</option><option value="play">Stops while paused</option></select></label>
+        </details>
+        <details class="fold">
+          <summary>Alliances at the start</summary>
+          <div id="alliPreview"></div>
+        </details>
+        <p class="muted small" style="margin-top:12px">Progress saves to this browser automatically.</p>
+        <div class="actions">
           <button class="btn" id="bNewMap">New map</button>
-          <button class="btn" id="bReassign">Reassign me</button>
+          <button class="btn" id="bReassign" title="Give me a different home nation">Reassign</button>
           <button class="btn primary" id="bStart">Begin campaign</button>
         </div>
-        <p class="muted small" style="margin-top:12px">Progress saves to this browser automatically after every month and whenever you leave or refresh the page.</p>
       </div>
       <div class="body" id="game" hidden></div>
     </aside>
@@ -249,6 +298,17 @@ const FP={
  anarchy:{name:'Anarchy',desc:'Total war plus three times the betrayals. Alliances fracture constantly.',startWar:1,peace:false,betray:3},
 };
 const FPM={Loyalist:.15,Pragmatist:.7,Opportunist:1.8,Isolationist:1};
+// Difficulty: how the computer alliances play against you. Every nation still starts equal; the difference shows
+// up in their income, their strength in battle, how cleverly they pick targets and how much they focus on you.
+//  inc: computer income multiplier · pow: computer combat multiplier · smart: full target/emergency logic
+//  focus: how much computer nations prefer attacking you · gang: your world share (%) at which they gang up on you
+//  peace: they accept your peace offer if their power is below this × yours · luck: chance they accept anyway
+const DIFF={
+ easy:{name:'Easy',tag:'Relaxed',desc:'Computer alliances earn 20% less, fight 15% weaker and pick clumsy targets. They rarely gang up on you and accept peace readily.',inc:.8,pow:.85,smart:false,focus:.7,gang:60,peace:1.2,luck:.3},
+ medium:{name:'Medium',tag:'Standard',desc:'The standard game. Computer alliances play by exactly the same rules as you.',inc:1,pow:1,smart:true,focus:1,gang:40,peace:.9,luck:.15},
+ hard:{name:'Hard',tag:'Tough',desc:'Computer alliances earn 10% more and fight 5% harder. They target you more often and gang up on you at 33% of the world.',inc:1.1,pow:1.05,smart:true,focus:1.15,gang:33,peace:.8,luck:.08},
+ expert:{name:'Expert',tag:'Brutal',desc:'Computer alliances earn 30% more and fight 20% harder. They single you out, gang up on you at 25% of the world, and rarely accept peace.',inc:1.3,pow:1.2,smart:true,focus:1.35,gang:25,peace:.65,luck:.03},
+};
 const FP_DESC={
  Loyalist:'Stays with its alliance through a betrayal.',
  Pragmatist:'Sides with whichever faction is stronger.',
@@ -457,8 +517,12 @@ let G=null;    // dynamic game state (saved)
 let adj=[];    // per-country link list, rebuilt each month
 let mark=null,stamp=1;
 const ECOND=()=>ECON[G.settings.econ],MILD=()=>MIL[G.settings.mil],FPD=()=>FP[G.settings.fp];
+const DIF=()=>DIFF[G.settings.difficulty]||DIFF.medium;
+const cpu=c=>c.alliance!==G.playerAlliance;          // a computer-run nation (difficulty applies to it)
+const dPow=c=>cpu(c)?DIF().pow:1,dInc=c=>cpu(c)?DIF().inc:1;
+let diffSel='medium';
 
-function readSettings(){return{mapSize:$('#sMap').value,countries:+$('#sCountries').value,alliances:+$('#sAlliances').value,
+function readSettings(){return{difficulty:diffSel,mapSize:$('#sMap').value,countries:+$('#sCountries').value,alliances:+$('#sAlliances').value,
   econ:$('#sEcon').value,mil:$('#sMil').value,fp:$('#sFp').value,len:+$('#sLen').value,win:+$('#sWin').value,cap:+$('#sCap').value,clock:$('#sClock').value}}
 
 function newWorld(settings,seed){
@@ -603,7 +667,7 @@ function step(){
     const al=G.alliances[c.alliance];const pol=polOf(c);const sum=Math.max(1,pol.mil+pol.eco+pol.sci);
     const nAllies=members(c.alliance).length;
     const X=NE(c);
-    const income=c.income*.1*E.income*X.income*(1+E.trade*Math.min(1,(nAllies-1)/4));
+    const income=c.income*.1*E.income*X.income*(1+E.trade*Math.min(1,(nAllies-1)/4))*dInc(c);
     c.lastIncome=income;
     const reg=REGIONS.find(r=>r.key===c.region);
     const mB=income*drShare(pol.mil/sum,'mil'),eB=drShare(pol.eco/sum,'eco'),sB=income*drShare(pol.sci/sum,'sci');
@@ -654,7 +718,7 @@ function autoConvert(a){
   const mem=members(a.id);let mine=0,enemy=0,war=false;
   for(const c of mem){mine+=pw(c);for(const l of adj[c.id]){const d=G.countries[l.d];if(d.alive&&atWar(a.id,d.alliance)){war=true;enemy+=pw(d)/2}}}
   a.policy.conv=!war?0:enemy>mine*.8?100:60;
-  let g=0;const hit=[];if(war)for(const c of mem)if(threatOn(c)>1.2){const x=convertNow(c);if(x>0){g+=x;hit.push(c.name)}}
+  let g=0;const hit=[];if(war&&(!isAI(a.id)||DIF().smart))for(const c of mem)if(threatOn(c)>1.2){const x=convertNow(c);if(x>0){g+=x;hit.push(c.name)}}
   if(g&&a.id===G.playerAlliance)addLog(`Weapons program: ${hit.slice(0,3).join(', ')}${hit.length>3?'…':''} under heavy attack, converted science into ${fmt(g)} troops.`,'p');
 }
 
@@ -691,9 +755,11 @@ function aiPickTarget(c,planned){
     if(r<.85)continue;
     const gang=Math.min(3,planned[d.id]);
     const left=d.cells/Math.max(1,d.origCells);
-    const finish=left<cap+.12?2:left<.6?1.4:1;                                // close to surrender: finish it
-    const capNear=capitalExposed(c,d)?1.35:1;                                 // its capital is within reach: take it and it surrenders
-    const sc=Math.min(r,3)*finish*capNear*(1+.25*gang)*(d.target===c.id?1.2:1)*Math.sqrt(l.border+4);
+    const smart=!cpu(c)||DIF().smart;                                         // Easy: computer nations ignore these openings
+    const finish=!smart?1:left<cap+.12?2:left<.6?1.4:1;                       // close to surrender: finish it
+    const capNear=smart&&capitalExposed(c,d)?1.35:1;                          // its capital is within reach: take it and it surrenders
+    const focus=cpu(c)&&d.alliance===G.playerAlliance?DIF().focus:1;           // harder levels go after you
+    const sc=Math.min(r,3)*finish*capNear*focus*(smart?1:.6+.8*rnd())*(1+.25*gang)*(d.target===c.id?1.2:1)*Math.sqrt(l.border+4);
     if(sc>bs){bs=sc;best=d.id}}
   return best;
 }
@@ -740,8 +806,9 @@ function resolveCombat(){
     const k=A.id<D.id?A.id*4096+D.id:D.id*4096+A.id;if(done.has(k))continue;done.add(k);
     const fa=al[A.id].get(D.id)||0,fd=al[D.id].get(A.id)||0;
     const sea=!l.border,seaF=sea?.8:1;
-    const atkA=pw(A)*fa*(A.target===D.id?1:.5)*seaF*(.8+.4*rnd()), defD=Math.max(1,pw(D)*fd*defMult(D));
-    const atkD=pw(D)*fd*(D.target===A.id?1:.5)*seaF*(.8+.4*rnd()), defA=Math.max(1,pw(A)*fa*defMult(A));
+    const pA=pw(A)*dPow(A),pD=pw(D)*dPow(D);   // difficulty: computer nations fight weaker (Easy) or harder (Hard, Expert)
+    const atkA=pA*fa*(A.target===D.id?1:.5)*seaF*(.8+.4*rnd()), defD=Math.max(1,pD*fd*defMult(D));
+    const atkD=pD*fd*(D.target===A.id?1:.5)*seaF*(.8+.4*rnd()), defA=Math.max(1,pA*fa*defMult(A));
     const rA=atkA/defD,rD=atkD/defA;
     let W=null,L=null,r=0;
     if(rA>.9&&rA>=rD){W=A;L=D;r=rA}else if(rD>.9){W=D;L=A;r=rD}
@@ -799,7 +866,7 @@ function diplomacy(){
   // endgame: once one alliance holds 75% of the world, everyone left is at war with it
   for(const a of al)if(shareOf(a.id)>=75)for(const b of al)if(b.id!==a.id&&!atWar(a.id,b.id)&&isAI(a.id))declareWar(a.id,b.id);
   // balance of power: computer alliances gang up on any alliance that gets past 40% of the world
-  for(const a of al){if(shareOf(a.id)<40)continue;for(const b of al)if(b.id!==a.id&&isAI(b.id)&&!atWar(a.id,b.id)&&(G.truce[wkey(a.id,b.id)]||0)<=G.turn&&allianceLinked(a.id,b.id)&&rnd()<.25)declareWar(b.id,a.id)}
+  for(const a of al){if(shareOf(a.id)<(a.id===G.playerAlliance?DIF().gang:40))continue;for(const b of al)if(b.id!==a.id&&isAI(b.id)&&!atWar(a.id,b.id)&&(G.truce[wkey(a.id,b.id)]||0)<=G.turn&&allianceLinked(a.id,b.id)&&rnd()<.25)declareWar(b.id,a.id)}
   // avoid losing two-front wars: a computer alliance fighting several wars makes peace on its quietest front
   for(const a of al){if(!isAI(a.id)||warsOf(a.id)<2)continue;let tot=0,qk=null,qa=1e9;
     for(const k in G.wars){const [p,q]=k.split('|').map(Number);if(p!==a.id&&q!==a.id)continue;const o=p===a.id?q:p;const po=alliancePower(o);tot+=po;
@@ -839,7 +906,7 @@ function playerOfferPeace(b){
   const k=wkey(b,G.playerAlliance);if((G.peaceAsk[k]||-99)+6>G.turn){toast('They will not consider another offer yet. Try again in a few months.');return}
   G.peaceAsk[k]=G.turn;
   const mine=alliancePower(G.playerAlliance),theirs=alliancePower(b);
-  if(theirs<mine*.9||(warsOf(b)>1&&rnd()<.5)||rnd()<.15){makePeace(b,G.playerAlliance);toast('Peace accepted.')}
+  if(theirs<mine*DIF().peace||(warsOf(b)>1&&rnd()<.5)||rnd()<DIF().luck){makePeace(b,G.playerAlliance);toast('Peace accepted.')}
   else{addLog(`The ${G.alliances[b].name} rejected your peace offer.`,'bad');toast('Peace offer rejected.')}
   refreshUI();save();
 }
@@ -1217,7 +1284,7 @@ document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textar
 $('#btnMenu').onclick=()=>{
   const wasRunning=G.running;G.running=false;syncSpeed();
   notify('Game menu',`<p class="small">Saved automatically to this browser · ${dateStr(G.turn)} · seed ${G.seed}</p>
-    <dl class="kv"><dt>Economy</dt><dd>${ECOND().name}</dd><dt>Doctrine</dt><dd>${MILD().name}</dd><dt>Foreign policy</dt><dd>${FPD().name}</dd><dt>Victory</dt><dd>${G.settings.win}% of the world</dd><dt>Time limit</dt><dd>${G.settings.len} min</dd></dl>`,
+    <dl class="kv"><dt>Difficulty</dt><dd>${DIF().name}</dd><dt>Economy</dt><dd>${ECOND().name}</dd><dt>Doctrine</dt><dd>${MILD().name}</dd><dt>Foreign policy</dt><dd>${FPD().name}</dd><dt>Victory</dt><dd>${G.settings.win}% of the world</dd><dt>Time limit</dt><dd>${G.settings.len} min</dd></dl>`,
     [{label:'New game',cls:'danger',fn:()=>newGamePrompt()},{label:'Resume',cls:'primary',fn:()=>{if(wasRunning){G.running=true;syncSpeed()}}}]);
 };
 function newGamePrompt(skip){
@@ -1235,6 +1302,7 @@ function statusOf(c){
 function refreshUI(){
   if(!G||!G.started)return;
   $('#hDate').textContent=dateStr(G.turn);
+  {const d=G.settings.difficulty||'medium';const h=$('#hDiff');h.textContent=DIF().name;h.className='pill d-'+d}
   $('#hShare').textContent=shareOf(G.playerAlliance).toFixed(1)+'%';
   updateClock();legend();renderPanel();syncSpeed();if(popCell>=0&&!$('#pop').hidden&&G.owner[popCell]>=0)showPop(popCell);
 }
@@ -1262,16 +1330,17 @@ function renderCommand(el){
       <div class="slider"><span>Military</span><input type="range" id="pMil" min="0" max="100"><b class="mono" id="vMil"></b></div>
       <div class="slider"><span>Economy</span><input type="range" id="pEco" min="0" max="100"><b class="mono" id="vEco"></b></div>
       <div class="slider"><span>Science</span><input type="range" id="pSci" min="0" max="100"><b class="mono" id="vSci"></b></div>
-      <p class="muted small">The three sliders always add up to 100%: raising one takes from the other two. Military buys and maintains troops (each troop costs upkeep). Science makes every troop stronger. Economy grows the income that pays for both. Every line has diminishing returns, so pouring everything into one is never best: an all-military budget runs out of recruits to train and its troops fight with old weapons. To give one nation its own budget, open it in Intel.</p>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin:4px 0 8px"><button class="btn sm" data-preset="70,15,15">War footing</button><button class="btn sm" data-preset="40,30,30">Balanced</button><button class="btn sm" data-preset="20,50,30">Growth</button><button class="btn sm" data-preset="25,20,55">Research</button></div>
+      <details class="fold"><summary>How the budget works</summary><p class="muted small">The three sliders always add up to 100%: raising one takes from the other two. Military buys and maintains troops (each troop costs upkeep). Science makes every troop stronger. Economy grows the income that pays for both. Every line has diminishing returns, so pouring everything into one is never best: an all-military budget runs out of recruits to train and its troops fight with old weapons. To give one nation its own budget, open it in Intel.</p></details>
       <div class="card" id="proj" style="margin:8px 0"></div>
-      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-preset="70,15,15">War footing</button><button class="btn sm" data-preset="40,30,30">Balanced</button><button class="btn sm" data-preset="20,50,30">Growth</button><button class="btn sm" data-preset="25,20,55">Research</button></div>
       <h3>Weapons program <span class="muted small" style="text-transform:none;letter-spacing:0">· science turned into troops</span></h3>
-      <label class="chk"><input type="checkbox" id="oAutoConv"> <span><b>Automatic</b> (recommended). At peace your science is saved, so every troop fights better. At war it's turned into troops, at full rate unless you're clearly winning, and any member about to be overrun converts extra at once.</span></label>
+      <label class="chk"><input type="checkbox" id="oAutoConv"> <span><b>Automatic</b> (recommended)<br><span class="muted small">At peace your science is saved, so every troop fights better. At war it's turned into troops, at full rate unless you're clearly winning, and any member about to be overrun converts extra at once.</span></span></label>
       <div class="slider"><span>Convert</span><input type="range" id="pConv" min="0" max="100" step="5"><b class="mono" id="vConv"></b></div>
       <p class="muted small" id="convInfo"></p>
+      <h3>Automation</h3>
       <label class="chk"><input type="checkbox" id="oAuto"> <span>Auto-command members without orders</span></label>
       <label class="chk"><input type="checkbox" id="oPilot"> <span>Autopilot: let the AI run my whole alliance</span></label>
-      <label class="chk"><input type="checkbox" id="oTailor"> <span><b>Tailor each nation's budget to its population and wealth</b>. Poor, populous nations mass troops; rich nations buy science. Moving a budget slider turns this off. Nations you gave their own budget in Intel keep it either way.</span></label>
+      <label class="chk"><input type="checkbox" id="oTailor"> <span><b>Tailor each nation's budget to its population and wealth</b><br><span class="muted small">Poor, populous nations mass troops; rich nations buy science. Moving a budget slider turns this off. Nations you gave their own budget in Intel keep it either way.</span></span></label>
       <label class="chk"><input type="checkbox" id="oPause"> <span>Pause on major events (betrayals, war, peace offers)</span></label>
       <h3>Member nations <span class="muted small" style="text-transform:none;letter-spacing:0">· tap one, then tap an enemy on the map</span></h3>
       <div class="list" id="cmdMembers"></div></div>`;
@@ -1486,7 +1555,7 @@ function renderSetupInfo(){
   const pa=G.playerAlliance,me=G.countries[G.playerCountry],reg=REGIONS.find(r=>r.key===me.region);
   const cs=G.countries,n=cs.length;
   const means={a:cs.reduce((s,c)=>s+c.army,0)/n,e:cs.reduce((s,c)=>s+c.econ,0)/n,s:cs.reduce((s,c)=>s+c.sci,0)/n};
-  $('#youCard').innerHTML=`<div class="small muted">You are assigned</div><h2><span class="sw" style="background:${HOME_COLOR}"></span> ${esc(me.name)} <span class="pill home">home</span></h2><p class="small">Capital ${esc(me.capName)} · ${esc(reg.name)} · ${me.fp} · in the <span class="sw" style="background:${allyColor(pa)}"></span> <b>${esc(G.alliances[pa].name)}</b></p><p class="small muted">You will command the whole alliance. Every other alliance is run by the computer.</p>`;
+  $('#youCard').innerHTML=`<div class="small muted">You are assigned</div><h2><span class="sw" style="background:${HOME_COLOR}"></span> ${esc(me.name)} <span class="pill home">home</span></h2><p class="small">Capital ${esc(me.capName)} · ${esc(reg.name)} · ${me.fp} · in the <span class="sw" style="background:${allyColor(pa)}"></span> <b>${esc(G.alliances[pa].name)}</b></p>`;
   {const E=ECOND();const tot=landTotal();
   $('#alliPreview').innerHTML=`<table><tr><th>Alliance</th><th style="text-align:right">Land</th><th style="text-align:right">Income</th><th style="text-align:right">Power</th><th style="text-align:right">Science</th></tr>`+
     G.alliances.map(a=>{const m=cs.filter(c=>c.alliance===a.id);
@@ -1501,6 +1570,9 @@ function renderSetupInfo(){
 ['#sMap','#sCountries','#sAlliances'].forEach(s=>$(s).onchange=generate);
 ['#sEcon','#sMil','#sFp','#sLen','#sWin','#sCap','#sClock'].forEach(s=>$(s).onchange=()=>{descs();G.settings=readSettings()});
 $('#sMyEcon').onchange=descs;
+function syncDiff(){document.querySelectorAll('#sDiff button').forEach(b=>{const on=b.dataset.d===diffSel;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});$('#dDiff').textContent=DIFF[diffSel].desc}
+$('#sDiff').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;diffSel=b.dataset.d;syncDiff();if(G&&!G.started)G.settings=readSettings()};
+syncDiff();
 $('#bNewMap').onclick=generate;
 $('#bReassign').onclick=()=>{assignPlayer();G.dirty=true;renderSetupInfo()};
 $('#bStart').onclick=startGame;
@@ -1511,7 +1583,7 @@ function startGame(){
   const me=G.countries[G.playerCountry];
   addLog(`Campaign begins. You command the ${G.alliances[G.playerAlliance].name} from ${me.name}.`,'p big');
   enterGame();save();
-  notify('Orders, Commander',`<p>You lead the <b>${esc(G.alliances[G.playerAlliance].name)}</b> from <b>${esc(me.name)}</b>. Conquer ${G.settings.win}% of the world's streets within ${G.settings.len} minutes.</p>
+  notify('Orders, Commander',`<p>You lead the <b>${esc(G.alliances[G.playerAlliance].name)}</b> from <b>${esc(me.name)}</b>. Conquer ${G.settings.win}% of the world's streets within ${G.settings.len} minutes. Difficulty: <b>${DIF().name}</b>.</p>
    <ul class="small"><li>Set your budget in <b>Command</b>.</li><li>Tap your nations, then enemies, to direct attacks. Idle members fight on their own.</li><li>Press a speed button (or space) to start the clock.</li></ul>`,
    [{label:'Take command',cls:'primary',fn:()=>{G.running=true;G.speed=1;syncSpeed()}}]);
 }
@@ -1546,7 +1618,7 @@ window.__sim=n=>{for(let i=0;i<n&&!G.over;i++)step();refreshUI();return{turn:G.t
 resize();
 if(load()){
   // restore setup selects so a later "new game" keeps the same choices
-  const s=G.settings;$('#sMap').value=s.mapSize;$('#sCountries').value=s.countries;$('#sAlliances').value=s.alliances;$('#sEcon').value=s.econ;$('#sMil').value=s.mil;$('#sFp').value=s.fp;$('#sLen').value=s.len;$('#sWin').value=s.win;$('#sCap').value=s.cap;$('#sClock').value=s.clock;
+  const s=G.settings;diffSel=DIFF[s.difficulty]?s.difficulty:'medium';syncDiff();$('#sMap').value=s.mapSize;$('#sCountries').value=s.countries;$('#sAlliances').value=s.alliances;$('#sEcon').value=s.econ;$('#sMil').value=s.mil;$('#sFp').value=s.fp;$('#sLen').value=s.len;$('#sWin').value=s.win;$('#sCap').value=s.cap;$('#sClock').value=s.clock;
   descs();enterGame();toast(`Progress restored: ${dateStr(G.turn)}. Press a speed button to continue.`);
   if(G.over)setTimeout(()=>toast('This campaign has ended. Open Game for a new one.'),2800);
 }else showSetup(true);
