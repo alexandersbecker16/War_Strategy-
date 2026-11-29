@@ -501,7 +501,13 @@ function assignPlayer(){
 }
 const members=a=>G.countries.filter(c=>c.alive&&c.alliance===a);
 // balance constants for the economy / science / military model
-const K={upkeep:.03,troop:1,growth:.04,R0:8,Rs:.25,tech:.13};
+const K={upkeep:.03,troop:1,growth:.04,R0:6,Rs:.25,tech:.18};
+// Every budget line has diminishing returns, so no single line wins on its own. Spending share x of income on a
+// line buys x^p * ref^(1-p) of it: exactly the old amount at the reference share, less per dollar above it, more
+// below it. Military: recruiting and training capacity saturates. Economy: growth slows as the home economy
+// matures. Science: each research level costs more. Science multiplies every troop and the economy funds both.
+const DR={mil:[.5,.45],eco:[.5,.35],sci:[.6,.2]};
+const drShare=(x,k)=>x<=0?0:Math.pow(x,DR[k][0])*Math.pow(DR[k][1],1-DR[k][0]);
 const tm=c=>1+K.tech*c.sci*MILD().techW;
 // wealth: monthly income compared with the world average
 const wealthRatio=c=>(c.lastIncome||c.income*.1)/Math.max(.01,G.avgInc||1);
@@ -513,9 +519,9 @@ const troopEff=c=>clamp(Math.pow(1/Math.max(.05,perCapita(c)),.5),.6,1.8);
 // recommended split for a nation of this wealth: poor nations mass troops, rich ones buy technology
 // Science pays off with total income (fixed research cost); troops pay off with cheap labour (low income per person).
 function smartSplit(c,state){const w=wealthRatio(c),t=troopEff(c);
-  let sci=clamp(14+14*Math.log2(Math.max(.25,w)),4,48);
-  let mil=clamp(58+30*(t-1)-(sci-14)*.45,30,82);
-  if(state==='losing')mil=Math.min(85,mil+12);else if(state==='peace')mil=Math.max(15,mil-14);
+  let sci=clamp(25+10*Math.log2(Math.max(.25,w)),12,45);
+  let mil=clamp(50+20*(t-1)-(sci-25)*.4,32,68);
+  if(state==='losing')mil=Math.min(72,mil+10);else if(state==='peace')mil=Math.max(22,mil-14);
   let eco=Math.max(10,100-mil-sci);const tot=mil+sci+eco;
   return{mil:Math.round(mil/tot*100),eco:Math.round(eco/tot*100),sci:Math.round(sci/tot*100)}}
 // the budget a nation actually uses: its own split if it has one, otherwise the alliance budget
@@ -540,6 +546,14 @@ function rebalance(p,key,v){const o=['mil','eco','sci'].filter(k=>k!==key);v=cla
   const t=(p[o[0]]||0)+(p[o[1]]||0);let a=t>0?Math.round(rest*(p[o[0]]||0)/t):Math.round(rest/2);
   return{...p,[key]:v,[o[0]]:a,[o[1]]:rest-a}}
 function normPol(p){const s=Math.max(1,p.mil+p.eco+p.sci);const m=Math.round(p.mil/s*100),e=Math.round(p.eco/s*100);return{...p,mil:m,eco:e,sci:100-m-e}}
+// Projected combat power of a nation after T months on budget p, with no fighting (the same rules as step()).
+function projectPw(c,p,T){const E=ECOND(),X=NE(c),reg=REGIONS.find(r=>r.key===c.region);const sum=Math.max(1,p.mil+p.eco+p.sci);
+  const inc0=c.lastIncome||c.income*.1*E.income*X.income,e0=c.econ0||c.econ,te=troopEff(c);let a=c.army,ec=c.econ,sc=c.sci;
+  for(let t=0;t<T;t++){const inc=inc0*ec/c.econ;
+    a+=inc*drShare(p.mil/sum,'mil')*E.milConv*X.milConv*K.troop*te-a*K.upkeep;
+    ec*=1+K.growth*drShare(p.eco/sum,'eco')*E.growth*X.growth*reg.grow*Math.min(1,e0/ec);
+    sc+=inc*drShare(p.sci/sum,'sci')*E.sciRate*X.sciRate/(K.R0*(1+K.Rs*sc))}
+  return a*(1+K.tech*sc*MILD().techW)*morale(c)}
 const morale=c=>.5+.5*Math.min(1,c.cells/Math.max(1,c.origCells)); // shrinking nations lose heart
 const pw=c=>Math.max(0,c.army)*tm(c)*morale(c);
 const alliancePower=a=>members(a).reduce((s,c)=>s+pw(c),0);
@@ -592,12 +606,13 @@ function step(){
     const income=c.income*.1*E.income*X.income*(1+E.trade*Math.min(1,(nAllies-1)/4));
     c.lastIncome=income;
     const reg=REGIONS.find(r=>r.key===c.region);
-    const mB=income*pol.mil/sum,eB=pol.eco/sum,sB=income*pol.sci/sum;
+    const mB=income*drShare(pol.mil/sum,'mil'),eB=drShare(pol.eco/sum,'eco'),sB=income*drShare(pol.sci/sum,'sci');
+    if(!c.econ0)c.econ0=c.econ;
     c.army+=mB*E.milConv*X.milConv*K.troop*troopEff(c)-c.army*K.upkeep;
     // weapons program: turn up to 4% of the science stock per month into troops (scaled by the nation's economic weight)
     c.lastConv=c.convTurn===G.turn?c.burst||0:0;const conv=(al.policy.conv||0)/100;
     if(conv>0&&c.sci>SCI_FLOOR){const d=Math.min(c.sci-SCI_FLOOR,c.sci*.04*conv);const gain=d*convRate(c,avgInc);c.sci-=d;c.army+=gain;c.lastConv+=gain}
-    c.econ*=1+K.growth*eB*E.growth*X.growth*reg.grow;                     // grows by its own size, not the empire's
+    c.econ*=1+K.growth*eB*E.growth*X.growth*reg.grow*Math.min(1,c.econ0/c.econ); // grows by its own size, not the empire's; slows as it matures
     c.lastResearch=sB*E.sciRate*X.sciRate/(K.R0*(1+K.Rs*c.sci));
     c.sci+=c.lastResearch;
     for(const k of ['army','econ','sci'])if(!isFinite(c[k])||c[k]<1)c[k]=1;
@@ -1247,7 +1262,8 @@ function renderCommand(el){
       <div class="slider"><span>Military</span><input type="range" id="pMil" min="0" max="100"><b class="mono" id="vMil"></b></div>
       <div class="slider"><span>Economy</span><input type="range" id="pEco" min="0" max="100"><b class="mono" id="vEco"></b></div>
       <div class="slider"><span>Science</span><input type="range" id="pSci" min="0" max="100"><b class="mono" id="vSci"></b></div>
-      <p class="muted small">The three sliders always add up to 100%: raising one takes from the other two. Military buys and maintains troops (each troop costs upkeep). Science makes every troop stronger. Economy grows the income that pays for both. To give one nation its own budget, open it in Intel.</p>
+      <p class="muted small">The three sliders always add up to 100%: raising one takes from the other two. Military buys and maintains troops (each troop costs upkeep). Science makes every troop stronger. Economy grows the income that pays for both. Every line has diminishing returns, so pouring everything into one is never best: an all-military budget runs out of recruits to train and its troops fight with old weapons. To give one nation its own budget, open it in Intel.</p>
+      <div class="card" id="proj" style="margin:8px 0"></div>
       <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-preset="70,15,15">War footing</button><button class="btn sm" data-preset="40,30,30">Balanced</button><button class="btn sm" data-preset="20,50,30">Growth</button><button class="btn sm" data-preset="25,20,55">Research</button></div>
       <h3>Weapons program <span class="muted small" style="text-transform:none;letter-spacing:0">· science turned into troops</span></h3>
       <label class="chk"><input type="checkbox" id="oAutoConv"> <span><b>Automatic</b> (recommended). At peace your science is saved, so every troop fights better. At war it's turned into troops, at full rate unless you're clearly winning, and any member about to be overrun converts extra at once.</span></label>
@@ -1307,7 +1323,16 @@ function fmtPop(n){return n>=1e7?(n/1e6).toFixed(0)+'M':n>=1e6?(n/1e6).toFixed(1
 function budgetStr(p){const s=Math.max(1,p.mil+p.eco+p.sci);return`${Math.round(p.mil/s*100)}/${Math.round(p.eco/s*100)}/${Math.round(p.sci/s*100)}`}
 function pctLabels(){const A=G.alliances[G.playerAlliance].policy;const s=Math.max(1,A.mil+A.eco+A.sci);
   $('#vConv').textContent=((A.conv||0)*.04).toFixed(1)+'%';
-  $('#vMil').textContent=Math.round(A.mil/s*100)+'%';$('#vEco').textContent=Math.round(A.eco/s*100)+'%';$('#vSci').textContent=Math.round(A.sci/s*100)+'%'}
+  $('#vMil').textContent=Math.round(A.mil/s*100)+'%';$('#vEco').textContent=Math.round(A.eco/s*100)+'%';$('#vSci').textContent=Math.round(A.sci/s*100)+'%';renderProj()}
+// what the budget buys: projected alliance strength (no fighting) for your budget against single-line budgets
+function renderProj(){const el=$('#proj');if(!el)return;const mem=members(G.playerAlliance);if(!mem.length){el.innerHTML='';return}
+  const now=mem.reduce((t,c)=>t+pw(c),0);
+  const rows=[['Your budget',null],['All military',{mil:100,eco:0,sci:0}],['All economy',{mil:0,eco:100,sci:0}],['All science',{mil:0,eco:0,sci:100}]];
+  const val=(p,T)=>mem.reduce((t,c)=>t+projectPw(c,p||polOf(c),T),0);
+  const res=rows.map(([n,p])=>[n,val(p,12),val(p,24)]);const best=[1,2].map(i=>Math.max(...res.map(r=>r[i])));
+  el.innerHTML=`<div class="small" style="margin-bottom:4px"><b>Projected strength</b> <span class="muted">· whole alliance, no fighting · now ${fmt(now)}</span></div>
+   <table><tr><th>Budget</th><th style="text-align:right">1 year</th><th style="text-align:right">2 years</th></tr>${res.map(([n,a,b],i)=>`<tr${i?'':' style="color:var(--amber)"'}><td>${n}</td>${[a,b].map((v,j)=>`<td class="n">${fmt(v)}${v>=best[j]-.5?' ★':''}</td>`).join('')}</tr>`).join('')}</table>
+   <p class="small muted" style="margin:6px 0 0">★ strongest of these. Science multiplies every troop and the economy pays for both, so a mix beats any single line.</p>`}
 
 function wealthTable(){const cs=G.countries.filter(c=>c.alive).sort((a,b)=>totalWealth(b)-totalWealth(a));
   const world=cs.reduce((t,c)=>t+totalWealth(c),0)||1;const mine=members(G.playerAlliance).reduce((t,c)=>t+totalWealth(c),0);
@@ -1422,7 +1447,7 @@ function renderGuide(el){
   el.innerHTML=`<h2>How to play</h2>
   <ol class="small">
     <li><b>Goal:</b> your alliance must control ${G.settings.win}% of the world's streets before the ${G.settings.len}-minute clock runs out. When time runs out, the alliance with the most land wins.</li>
-    <li><b>Budget balance:</b> military money buys troops, science makes every troop stronger, economy grows the income that pays for both. The best mix depends on the nation: poor, populous nations get the most soldiers per dollar, while rich nations research fastest because research has a fixed price. Leave <i>tailor each nation's budget</i> on and each member uses its best mix. The Intel tab ranks every nation by wealth.</li>
+    <li><b>Budget balance:</b> military money buys troops, science makes every troop stronger, economy grows the income that pays for both. Each line has diminishing returns (recruiting saturates, research gets dearer, a maturing economy grows slower), so an all-military budget falls behind a mixed one within months. The Command tab projects your alliance's strength for your budget next to single-line budgets. The best mix depends on the nation: poor, populous nations get the most soldiers per dollar, while rich nations research fastest because research has a fixed price. Leave <i>tailor each nation's budget</i> on and each member uses its best mix. The Intel tab ranks every nation by wealth.</li>
     <li><b>Allies can turn on each other:</b> any nation can declare war on anyone, even its own ally. Computer nations sometimes attack a much weaker ally next door, especially Opportunists and alliances with no outside enemies left. The alliance then fractures by foreign policy.</li>
     <li><b>Weapons program:</b> on <i>Automatic</i> (the default), science is saved at peace and turned into troops at war, with extra conversions for any member about to be overrun. Rich nations get the most troops per point of science, so for them a big Science budget is also the fastest way to a big army. Move the Convert slider to set the rate yourself.</li>
     <li><b>Budget:</b> set Military / Economy / Science in Command (they always add up to 100%), or give one nation its own budget in Intel. Money comes from the streets you hold. Occupied streets pay 70%.</li>
