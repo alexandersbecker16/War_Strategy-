@@ -461,7 +461,12 @@ function genWorld(settings,seed){
   }
   const mE=countries.reduce((a,c)=>a+c.econ,0)/nC;
   for(const c of countries){c.econ*=100/mE;c.army*=100/mE}
-  return {W,H,N,land,origin,coast,isCoast,coastWater,seaPairs,countries,cities,cityAt};
+  // ports: cities on the water (or right next to it) are shipyards
+  {const PR=W>=480?2:1;for(const ct of cities){const x=ct.cell%W,y=(ct.cell/W)|0;let p=false;
+    for(let dy=-PR;dy<=PR&&!p;dy++){const yy=y+dy;if(yy<0||yy>=H)continue;for(let dx=-PR;dx<=PR;dx++)if(!land[yy*W+(x+dx+W)%W]){p=true;break}}
+    ct.port=p}}
+  const portCities=cities.map((c,k)=>k).filter(k=>cities[k].port);
+  return {W,H,N,SR,land,origin,coast,isCoast,coastWater,seaPairs,countries,cities,cityAt,portCities};
 }
 
 function strengthOf(c,means){return .4*c.army/means.a+.35*c.econ/means.e+.25*c.sci/means.s}
@@ -551,6 +556,8 @@ function equalizeStart(){
   {const mPop=cs.reduce((t,c)=>t+c.pop,0)/cs.length,mSci=cs.reduce((t,c)=>t+c.sci,0)/cs.length;for(const c of cs){c.pop=mPop;c.sci=mSci}
    updateCounts();const mInc=cs.reduce((t,c)=>t+c.income,0)/cs.length;for(const c of cs)c.econ*=mInc/Math.max(1e-9,c.income);updateCounts();
    const mPw=cs.reduce((t,c)=>t+pw(c),0)/cs.length;for(const c of cs)c.army*=mPw/Math.max(1e-9,pw(c))}
+  // starting fleets: the same budget everywhere, so nations with more ports start with more ships; landlocked nations have none
+  {const mA=cs.reduce((t,c)=>t+c.army,0)/cs.length;for(const c of cs)c.navy=mA*NAV.init*shipyard(c)}
   // alliance pass: only needed when the nations can't split evenly (it then evens out the alliances instead)
   const mem=al.map(a=>cs.filter(c=>c.alliance===a.id));
   if(mem.every(m=>m.length===mem[0].length))return;
@@ -616,7 +623,7 @@ function rebalance(p,key,v){const o=['mil','eco','sci'].filter(k=>k!==key);v=cla
 function normPol(p){const s=Math.max(1,p.mil+p.eco+p.sci);const m=Math.round(p.mil/s*100),e=Math.round(p.eco/s*100);return{...p,mil:m,eco:e,sci:100-m-e}}
 // Projected combat power of a nation after T months on budget p, with no fighting (the same rules as step()).
 function projectPw(c,p,T){const E=ECOND(),X=NE(c),reg=REGIONS.find(r=>r.key===c.region);const sum=Math.max(1,p.mil+p.eco+p.sci);
-  const inc0=c.lastIncome||c.income*.1*E.income*X.income,e0=c.econ0||c.econ,te=troopEff(c);let a=c.army,ec=c.econ,sc=c.sci;
+  const inc0=c.lastIncome||c.income*.1*E.income*X.income,e0=c.econ0||c.econ,te=troopEff(c)*(1-navShare(c));let a=c.army,ec=c.econ,sc=c.sci;
   for(let t=0;t<T;t++){const inc=inc0*ec/c.econ;
     a+=inc*drShare(p.mil/sum,'mil')*E.milConv*X.milConv*K.troop*te-a*K.upkeep;
     ec*=1+K.growth*drShare(p.eco/sum,'eco')*E.growth*X.growth*reg.grow*Math.min(1,e0/ec);
@@ -624,12 +631,46 @@ function projectPw(c,p,T){const E=ECOND(),X=NE(c),reg=REGIONS.find(r=>r.key===c.
   return a*(1+K.tech*sc*MILD().techW)*morale(c)}
 const morale=c=>.5+.5*Math.min(1,c.cells/Math.max(1,c.origCells)); // shrinking nations lose heart
 const pw=c=>Math.max(0,c.army)*tm(c)*morale(c);
+/* ---- navy ----
+   Coastal nations put part of their military money into a fleet. Ports (coastal cities) are the shipyards: the more a
+   nation holds, the more ships each dollar buys. On every front that crosses water the two fleets fight for sea control,
+   and sea control decides how strongly troops land and how fast they take streets. A blue-water fleet (a port and at
+   least 3/4 of the average coastal fleet) can also reach coasts about three sea-lane lengths away across open ocean. */
+const NAV={cost:.8,init:.25,blue:.75,reach:10};   // reach: squared radius, in sea-lane lengths, of a blue-water strike
+const shipyard=c=>!c.coastCells?0:Math.min(1.6,.35+.25*Math.min(5,c.ports||0));
+const navPw=c=>Math.max(0,c.navy||0)*tm(c)*morale(c);
+const blueWater=c=>c.alive&&(c.ports||0)>0&&navPw(c)>0&&navPw(c)>=NAV.blue*(G.avgNav||0);
+const linkMode=l=>l.border?(l.sea?'mixed':'land'):l.sea?'sea':'far';
+// attack strength of troops crossing water for a side holding share s (0..1) of sea control, and how fast its landings take streets
+const landF=(m,s)=>m==='land'?1:m==='mixed'?.95+.1*s:m==='sea'?.3+.8*s:.1+.8*s;
+const capF=(m,s)=>m==='sea'?.3+.5*s:m==='far'?.2+.5*s:1;
+// share of a nation's military money that goes into ships
+function navShare(c){if(!c.coastCells)return 0;
+  if(!isAI(c.alliance)&&G.navAuto===false)return clamp((G.alliances[c.alliance].policy.nav??25)/100,0,.6);
+  return autoNav(c)}
+// automatic: more ships when the enemies are across the water, few when every war is on land
+function autoNav(c){let sea=0,land=0,enemy=0;
+  for(const l of adj[c.id]||[]){const d=G.countries[l.d];if(!d.alive||d.alliance===c.alliance)continue;const w=atWar(c.alliance,d.alliance)?1:.3;
+    if(l.border){land+=w;if(l.sea)sea+=w*.3}else{sea+=w;if(w===1)enemy=Math.max(enemy,navPw(d))}}
+  let s=sea+land>0?.06+.5*sea/(sea+land):.2;
+  if(sea&&!land)s=Math.max(s,.35);                         // islands live or die by their fleet
+  if(enemy>0){const r=navPw(c)/enemy;if(r<.8)s+=.1;else if(r>2)s*=.5}
+  return clamp(s*Math.min(1,shipyard(c)/.6),0,.6)}
+function navFronts(c){return fronts(c).filter(l=>!l.border||l.sea)}
+// a fleet puts 60% on the sea front of its target and spreads the rest evenly
+function navAllocMap(c){const fr=navFronts(c);const m=new Map();if(!fr.length)return m;
+  const hasT=c.target>=0&&fr.some(l=>l.d===c.target);const rest=fr.length-(hasT?1:0);
+  for(const l of fr)m.set(l.d,hasT?(l.d===c.target?(rest?.6:1):.4/rest):1/fr.length);return m}
+// expected sea control of c against d before the battle
+function seaEst(c,d){const a=navPw(c)/Math.max(1,navFronts(c).length),b=navPw(d)/Math.max(1,navFronts(d).length);return(a+1)/(a+b+2)}
+function frontLabel(c,d,l){const m=linkMode(l),sc=()=>` · sea control ${Math.round(seaEst(c,d)*100)}%`;
+  return m==='land'?l.border+' street front':m==='mixed'?l.border+' street front + coast':m==='sea'?'across the sea'+sc():'overseas, fleet range'+sc()}
 const alliancePower=a=>members(a).reduce((s,c)=>s+pw(c),0);
 const wkey=(a,b)=>a<b?a+'|'+b:b+'|'+a;
 const atWar=(a,b)=>a!==b&&!!G.wars[wkey(a,b)];
 const isAI=a=>a!==G.playerAlliance||G.autopilot;
 function linkOf(a,b){for(const l of adj[a])if(l.d===b)return l;return null}
-function allianceLinked(a,b){for(const c of members(a))for(const l of adj[c.id]){const d=G.countries[l.d];if(d.alive&&d.alliance===b)return true}return false}
+function allianceLinked(a,b){for(const c of members(a))for(const l of adj[c.id]){if(l.far)continue;const d=G.countries[l.d];if(d.alive&&d.alliance===b)return true}return false}
 
 function computeLinks(){
   const {W,H,N}=WD,own=G.owner,n=G.countries.length;const bl=new Map(),sl=new Set();
@@ -640,12 +681,25 @@ function computeLinks(){
   adj=Array.from({length:n},()=>[]);
   const keys=new Set([...bl.keys(),...sl]);
   for(const k of keys){const a=Math.floor(k/4096),b=k%4096,border=bl.get(k)||0,sea=sl.has(k);adj[a].push({d:b,border,sea});adj[b].push({d:a,border,sea})}
+  // blue-water reach: a strong fleet can strike any coast within about three sea-lane lengths
+  {let tn=0,nn=0;for(const c of G.countries)if(c.alive&&c.coastCells){tn+=navPw(c);nn++}G.avgNav=tn/Math.max(1,nn)}
+  const blue=G.countries.map(blueWater);
+  if(blue.some(Boolean)){const B=WD.SR,bw=Math.ceil(W/B),bh=Math.ceil(H/B);const bo=Array.from({length:bw*bh},()=>[]);
+    for(const i of WD.coast){const o=own[i];if(o<0)continue;const b=(((i/W)|0)/B|0)*bw+((i%W)/B|0);if(!bo[b].includes(o))bo[b].push(o)}
+    const far=new Set();
+    for(let by=0;by<bh;by++)for(let bx=0;bx<bw;bx++){const here=bo[by*bw+bx];if(!here.some(o=>blue[o]))continue;
+      const rr=Math.floor(Math.sqrt(NAV.reach));for(let dy=-rr;dy<=rr;dy++){const yy=by+dy;if(yy<0||yy>=bh)continue;
+        for(let dx=-rr;dx<=rr;dx++){if(dx*dx+dy*dy>NAV.reach)continue;const there=bo[yy*bw+(bx+dx+bw)%bw];
+          for(const o of here){if(!blue[o])continue;for(const p of there){if(p===o)continue;const k=o<p?o*4096+p:p*4096+o;if(!keys.has(k))far.add(k)}}}}}
+    for(const k of far){const a=Math.floor(k/4096),b=k%4096;adj[a].push({d:b,border:0,sea:false,far:true});adj[b].push({d:a,border:0,sea:false,far:true})}}
 }
 function updateCounts(){
   const cs=G.countries,own=G.owner,org=WD.origin,W=WD.W;
   const sx=new Float64Array(cs.length),sy=new Float64Array(cs.length),inc=new Float64Array(cs.length);
   const cellVal=cs.map(c=>c.econ/Math.max(1,c.origCells));const cellPop=cs.map(c=>c.pop/Math.max(1,c.origCells));const popNow=new Float64Array(cs.length);
-  for(const c of cs)c.cells=0;
+  for(const c of cs){c.cells=0;c.ports=0;c.coastCells=0}
+  for(const i of WD.coast){const o=own[i];if(o>=0)cs[o].coastCells++}
+  for(const k of WD.portCities){const o=own[WD.cities[k].cell];if(o>=0)cs[o].ports++}
   for(let i=0;i<own.length;i++){const o=own[i];if(o<0)continue;const c=cs[o];c.cells++;sx[o]+=i%W;sy[o]+=(i/W)|0;
     popNow[o]+=cellPop[org[i]];let v=cellVal[org[i]]*(org[i]===o?1:.7);const ci=WD.cityAt[i];if(ci>=0)v*=4+WD.cities[ci].pop*.6*RES();inc[o]+=v}
   for(const c of cs){if(c.cells){c.cx=sx[c.id]/c.cells;c.cy=sy[c.id]/c.cells}c.income=inc[c.id];c.popNow=popNow[c.id]}
@@ -676,7 +730,9 @@ function step(){
     const reg=REGIONS.find(r=>r.key===c.region);
     const mB=income*drShare(pol.mil/sum,'mil'),eB=drShare(pol.eco/sum,'eco'),sB=income*drShare(pol.sci/sum,'sci');
     if(!c.econ0)c.econ0=c.econ;
-    c.army+=mB*E.milConv*X.milConv*K.troop*troopEff(c)-c.army*K.upkeep;
+    const ns=navShare(c);c.lastNav=ns;
+    c.army+=mB*(1-ns)*E.milConv*X.milConv*K.troop*troopEff(c)-c.army*K.upkeep;
+    c.navy=Math.max(0,(c.navy||0)+mB*ns*E.milConv*X.milConv*K.troop*NAV.cost*shipyard(c)-(c.navy||0)*K.upkeep);
     // weapons program: turn up to 4% of the science stock per month into troops (scaled by the nation's economic weight)
     c.lastConv=c.convTurn===G.turn?c.burst||0:0;const conv=(al.policy.conv||0)/100;
     if(conv>0&&c.sci>SCI_FLOOR){const d=Math.min(c.sci-SCI_FLOOR,c.sci*.04*conv);const gain=d*convRate(c,avgInc);c.sci-=d;c.army+=gain;c.lastConv+=gain}
@@ -684,6 +740,7 @@ function step(){
     c.lastResearch=sB*E.sciRate*X.sciRate/(K.R0*(1+K.Rs*c.sci));
     c.sci+=c.lastResearch;
     for(const k of ['army','econ','sci'])if(!isFinite(c[k])||c[k]<1)c[k]=1;
+    if(!isFinite(c.navy))c.navy=0;
   }
   G.avgInc=avgInc;
   // reinforcements: rear members ship 6% of their army each month to frontline allies
@@ -742,7 +799,7 @@ function chooseTargets(){
   for(const c of order){c.target=aiPickTarget(c,planned);if(c.target>=0)planned[c.target]++}
 }
 // Estimate the real front odds: my 60% (or 100% if this is my only front) against their current allocation toward me.
-function frontOdds(c,d,l){const nf=fronts(c).length;const mine=pw(c)*(nf>1?.6:1)*(l.border?1:.8);
+function frontOdds(c,d,l){const nf=fronts(c).length;const m=linkMode(l);const mine=pw(c)*(nf>1?.6:1)*landF(m,m==='land'?.5:seaEst(c,d));
   const am=allocMap(d);const theirs=am.has(c.id)?am.get(c.id):1/Math.max(1,fronts(d).length);
   return mine/Math.max(1,pw(d)*theirs*(d.target===c.id?1:defMult(d)))}
 // enemy pressure on a nation: enemy power on its borders compared with its own (above 1 = in danger)
@@ -770,9 +827,14 @@ function aiPickTarget(c,planned){
 // is the enemy capital on (or next to) the street front with c?
 function capitalExposed(c,d){const i=d.capital,W=WD.W,own=G.owner;if(own[i]!==d.id)return false;const x=i%W;
   for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const xx=(x+dx+W)%W,j=i-x+dy*W+xx;if(j<0||j>=own.length)continue;if(own[j]===c.id)return true}return false}
-function capture(A,D,n,sea){
+function capture(A,D,n,mode){
   const own=G.owner,W=WD.W,N=WD.N;const fr=[];stamp++;if(stamp>4e9){mark.fill(0);stamp=1}
-  if(!sea){for(let i=0;i<N;i++){if(own[i]!==D)continue;const x=i%W;
+  if(mode==='far'){// landing beaches: the target's coast within fleet range of the attacker's coast
+    const B=WD.SR,bw=Math.ceil(W/B),bh=Math.ceil(WD.H/B);const reach=new Uint8Array(bw*bh);
+    for(const i of WD.coast){if(own[i]!==A)continue;const bx=(i%W)/B|0,by=((i/W)|0)/B|0;
+      const rr=Math.floor(Math.sqrt(NAV.reach));for(let dy=-rr;dy<=rr;dy++){const yy=by+dy;if(yy<0||yy>=bh)continue;for(let dx=-rr;dx<=rr;dx++)if(dx*dx+dy*dy<=NAV.reach)reach[yy*bw+(bx+dx+bw)%bw]=1}}
+    for(const i of WD.coast)if(own[i]===D&&reach[(((i/W)|0)/B|0)*bw+((i%W)/B|0)]){fr.push(i);mark[i]=stamp}}
+  else if(mode!=='sea'){for(let i=0;i<N;i++){if(own[i]!==D)continue;const x=i%W;
       if(own[x>0?i-1:i+W-1]===A||own[x<W-1?i+1:i-W+1]===A||(i>=W&&own[i-W]===A)||(i+W<N&&own[i+W]===A)){fr.push(i);mark[i]=stamp}}}
   else{const sp=WD.seaPairs;for(let q=0;q<sp.length;q+=2){const i=sp[q],j=sp[q+1];
       if(own[i]===D&&own[j]===A&&mark[i]!==stamp){fr.push(i);mark[i]=stamp}else if(own[j]===D&&own[i]===A&&mark[j]!==stamp){fr.push(j);mark[j]=stamp}}}
@@ -791,7 +853,7 @@ function capture(A,D,n,sea){
 // over its other enemy fronts by border length. Each front resolves once per month in favour of the stronger side.
 function fronts(c){const out=[];for(const l of adj[c.id]){const d=G.countries[l.d];if(d.alive&&atWar(c.alliance,d.alliance))out.push(l)}return out}
 function allocMap(c){const fr=fronts(c);const m=new Map();if(!fr.length)return m;
-  const w=l=>l.border||3;const hasT=c.target>=0&&fr.some(l=>l.d===c.target);
+  const w=l=>l.border||(l.far?1:3);const hasT=c.target>=0&&fr.some(l=>l.d===c.target);
   const others=fr.filter(l=>!hasT||l.d!==c.target);const tw=others.reduce((s,l)=>s+w(l),0);
   if(hasT)m.set(c.target,others.length?.6:1);
   for(const l of others)m.set(l.d,(hasT?.4:1)*w(l)/tw);
@@ -801,7 +863,7 @@ const RES=()=>Math.pow(WD.W/160,1.5); // more squares per nation at higher resol
 const escalation=()=>G.turn<=3?0:clamp(.25+G.turn/200,.25,2);
 function resolveCombat(){
   const cs=G.countries,M=MILD();const pa=G.playerAlliance;const hits={};const lb=.03*M.loss;
-  const al=cs.map(c=>c.alive?allocMap(c):null);
+  const al=cs.map(c=>c.alive?allocMap(c):null),nal=cs.map(c=>c.alive?navAllocMap(c):null);
   const esc=escalation();
   const done=new Set();
   const order=shuffle(cs.filter(c=>c.alive));
@@ -809,27 +871,31 @@ function resolveCombat(){
     const D=cs[l.d];if(!D.alive||!A.alive||!atWar(A.alliance,D.alliance))continue;
     const k=A.id<D.id?A.id*4096+D.id:D.id*4096+A.id;if(done.has(k))continue;done.add(k);
     const fa=al[A.id].get(D.id)||0,fd=al[D.id].get(A.id)||0;
-    const sea=!l.border,seaF=sea?.8:1;
+    // fronts across water: the fleets fight first, and sea control decides how hard each side's troops can land
+    const mode=linkMode(l);let sA=.5;
+    if(mode!=='land'){const ga=nal[A.id].get(D.id)||0,gd=nal[D.id].get(A.id)||0,nA=navPw(A)*dPow(A)*ga,nD=navPw(D)*dPow(D)*gd;
+      sA=(nA+1)/(nA+nD+2);
+      if(esc>0){A.navy=Math.max(0,(A.navy||0)*(1-ga*.06*M.loss*(1-sA)));D.navy=Math.max(0,(D.navy||0)*(1-gd*.06*M.loss*sA))}}
     const pA=pw(A)*dPow(A),pD=pw(D)*dPow(D);   // difficulty: computer nations fight weaker (Easy) or harder (Hard, Expert)
-    const atkA=pA*fa*(A.target===D.id?1:.5)*seaF*(.8+.4*rnd()), defD=Math.max(1,pD*fd*defMult(D));
-    const atkD=pD*fd*(D.target===A.id?1:.5)*seaF*(.8+.4*rnd()), defA=Math.max(1,pA*fa*defMult(A));
+    const atkA=pA*fa*(A.target===D.id?1:.5)*landF(mode,sA)*(.8+.4*rnd()), defD=Math.max(1,pD*fd*defMult(D));
+    const atkD=pD*fd*(D.target===A.id?1:.5)*landF(mode,1-sA)*(.8+.4*rnd()), defA=Math.max(1,pA*fa*defMult(A));
     const rA=atkA/defD,rD=atkD/defA;
     let W=null,L=null,r=0;
     if(rA>.9&&rA>=rD){W=A;L=D;r=rA}else if(rD>.9){W=D;L=A;r=rD}
-    if(W&&esc>0){const n=Math.max(1,Math.round(M.speed*1.3*esc*RES()*Math.min(2,r-.7)*Math.sqrt(l.border+6)*(sea?.6:1)*(.6+.8*rnd())));
-      const tk=capture(W.id,L.id,n,sea);
+    if(W&&esc>0){const n=Math.max(1,Math.round(M.speed*1.3*esc*RES()*Math.min(2,r-.7)*Math.sqrt(l.border+6)*capF(mode,W===A?sA:1-sA)*(.6+.8*rnd())));
+      const tk=capture(W.id,L.id,n,mode);
       if(tk.length){(hits[L.id]=hits[L.id]||{})[W.id]=(hits[L.id][W.id]||0)+tk.length;
-        if(W.alliance===pa||L.alliance===pa)logCapture(W,L,tk,W.target!==L.id);
-        for(const i of tk){const ci=WD.cityAt[i];if(ci>=0&&i!==L.capital){const ct=WD.cities[ci];if(W.alliance===pa||L.alliance===pa||ct.pop>=8)addLog(`${W.name} captured the city of ${ct.name} from ${L.name}.`,W.alliance===pa?'p big':L.alliance===pa?'bad big':'')}}}
+        if(W.alliance===pa||L.alliance===pa)logCapture(W,L,tk,W.target!==L.id,mode);
+        for(const i of tk){const ci=WD.cityAt[i];if(ci>=0&&i!==L.capital){const ct=WD.cities[ci];if(W.alliance===pa||L.alliance===pa||ct.pop>=8)addLog(`${W.name} captured the ${ct.port?'port':'city'} of ${ct.name} from ${L.name}.`,W.alliance===pa?'p big':L.alliance===pa?'bad big':'')}}}
       W.army-=W.army*(W===A?fa:fd)*lb*.6;L.army-=L.army*(L===A?fa:fd)*lb*clamp(r,.6,1.8);
     }else{A.army-=A.army*fa*lb*.5;D.army-=D.army*fd*lb*.5}
     A.army=Math.max(1,A.army);D.army=Math.max(1,D.army);
   }
   return hits;
 }
-function logCapture(A,D,tk,counter){
+function logCapture(A,D,tk,counter,mode){
   const names=tk.slice(0,3).map(streetName);const mine=A.alliance===G.playerAlliance;
-  addLog(`${A.name} ${counter?'pushed forward and took':'took'} ${tk.length} street${tk.length>1?'s':''} from ${D.name}: ${names.join(', ')}${tk.length>3?'…':''}`,mine?'p':'bad');
+  addLog(`${A.name} ${mode==='sea'||mode==='far'?'landed troops and took':counter?'pushed forward and took':'took'} ${tk.length} street${tk.length>1?'s':''} from ${D.name}: ${names.join(', ')}${tk.length>3?'…':''}`,mine?'p':'bad');
 }
 function capitulations(hits){
   const cs=G.countries,cap=G.settings.cap;
@@ -845,7 +911,7 @@ function capitulations(hits){
 }
 function annex(D,A,why){
   const own=G.owner;let n=0;for(let i=0;i<own.length;i++)if(own[i]===D.id){own[i]=A.id;G.cap[i]=G.turn;n++}
-  A.army+=D.army*.25;D.army=0;D.alive=false;D.target=-1;D.order=-1;D.cells=0;
+  A.army+=D.army*.25;D.army=0;A.navy=(A.navy||0)+(D.navy||0)*.25;D.navy=0;D.alive=false;D.target=-1;D.order=-1;D.cells=0;
   const pa=G.playerAlliance;
   addLog(n?`${D.name} ${why==='capital'?`lost its capital ${D.capName} and `:''}surrendered to ${A.name}. ${n} streets change hands.`:`${D.name} was erased from the map by ${A.name}.`,A.alliance===pa?'p big':D.alliance===pa?'bad big':'big');
   if(D.id===G.playerCountry){
@@ -1085,7 +1151,9 @@ function load(){
   try{const o=JSON.parse(raw);if(o.v!==4)return false;
     WD=genWorld(o.settings,o.seed);
     G={...o,owner:rleDecode(o.owner,WD.N),cap:new Int32Array(WD.N).fill(-99),running:false,pendingPeace:null};
-    mark=new Uint32Array(WD.N);computeLinks();updateCounts();return true;
+    mark=new Uint32Array(WD.N);computeLinks();updateCounts();
+    for(const c of G.countries)if(c.navy==null)c.navy=c.alive?c.army*NAV.init*shipyard(c):0;   // saves from before navies existed
+    return true;
   }catch(e){console.error(e);return false}
 }
 
@@ -1142,9 +1210,10 @@ function draw(){
       const mine=c.alliance===pa,vsMe=d.alliance===pa;if(!mine&&!vsMe&&view.z<1.6)continue;
       const [x1,y1]=P(c.cx,c.cy),[x2,y2]=P(d.cx,d.cy);
       const sx=x1+(x2-x1)*.35,sy=y1+(y2-y1)*.35,ex=x1+(x2-x1)*.8,ey=y1+(y2-y1)*.8;
+      const lk=linkOf(c.id,d.id);ctx.setLineDash(lk&&!lk.border?[6*dpr,4*dpr]:[]);   // dashed: a landing across the water
       if(mine||vsMe){ctx.strokeStyle='rgba(6,10,16,.85)';ctx.lineWidth=4.6*dpr;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke()}
       ctx.strokeStyle=mine?'rgba(255,255,255,.97)':vsMe?'rgba(255,97,89,.95)':'rgba(220,230,240,.35)';
-      ctx.lineWidth=(mine||vsMe?2.4:1.2)*dpr;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();
+      ctx.lineWidth=(mine||vsMe?2.4:1.2)*dpr;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);
       const ang=Math.atan2(ey-sy,ex-sx),hs=(mine||vsMe?8:5)*dpr;ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(ex,ey);
       ctx.lineTo(ex-hs*Math.cos(ang-.45),ey-hs*Math.sin(ang-.45));ctx.lineTo(ex-hs*Math.cos(ang+.45),ey-hs*Math.sin(ang+.45));ctx.fill();}
   }
@@ -1157,6 +1226,8 @@ function draw(){
     if(isCap){const s=Math.max(2.5*dpr,Math.min(cell*.6,5*dpr));ctx.fillStyle='#0a0f16';ctx.fillRect(x-s-1,y-s-1,2*s+2,2*s+2);ctx.fillStyle='#e9eef4';ctx.fillRect(x-s,y-s,2*s,2*s);
       if(G.owner[ct.cell]===G.playerCountry&&G.countries[G.playerCountry].capital===ct.cell){ctx.strokeStyle='#c9a2ff';ctx.lineWidth=2.4*dpr;ctx.beginPath();ctx.arc(x,y,s+5*dpr,0,7);ctx.stroke()}}
     else{const r=Math.max(1.6*dpr,Math.min(cell*.35,3.5*dpr));ctx.fillStyle='#0a0f16';ctx.beginPath();ctx.arc(x,y,r+1*dpr,0,7);ctx.fill();ctx.fillStyle=big?'#f4f7fa':'#c9d4de';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+    if(ct.port){const rr=isCap?Math.max(2.5*dpr,Math.min(cell*.6,5*dpr))+3*dpr:Math.max(1.6*dpr,Math.min(cell*.35,3.5*dpr))+2.4*dpr;   // ports: blue ring
+      ctx.strokeStyle='rgba(95,200,255,.95)';ctx.lineWidth=1.3*dpr;ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.stroke()}
     const show=isCap?view.z>=1.8||k*S>=6:big?view.z>=2.6:view.z>=4.2;
     if(show){const fs=Math.round((isCap?10.5:9.5)*dpr);ctx.font=`${isCap?600:500} ${fs}px "IBM Plex Sans",system-ui,sans-serif`;
       ctx.lineWidth=3*dpr;ctx.strokeStyle='rgba(6,10,16,.85)';ctx.strokeText(ct.name,x,y+5*dpr);ctx.fillStyle=isCap?'#ffffff':'#d5dee7';ctx.fillText(ct.name,x,y+5*dpr)}}
@@ -1194,7 +1265,7 @@ function draw(){
 function legend(){
   const al=G.alliances.filter(a=>a.alive);
   $('#legend').innerHTML=`<span><em style="background:${HOME_COLOR}"></em>You: ${esc(G.countries[G.playerCountry].name)}</span>`+al.map(a=>`<span><em style="background:${allyColor(a)}"></em>${esc(a.name)}${a.id===G.playerAlliance?' (your allies)':''}</span>`).join('')+
-   (G.started?'<span><em style="background:repeating-linear-gradient(45deg,#777 0 2px,#333 2px 4px)"></em>occupied streets</span>':'')+(G.showPower!==false?'<span><em style="background:#0a1520;border:1px solid #8aa;width:14px"></em>strength: combat power, bar vs. strongest nation</span>':'');
+   '<span><em style="border:1.5px solid #5fc8ff;border-radius:50%;background:none"></em>port (shipyard)</span>'+(G.started?'<span><em style="background:repeating-linear-gradient(45deg,#777 0 2px,#333 2px 4px)"></em>occupied streets</span><span><em style="width:14px;height:0;border-top:2px dashed #dbe6f0;background:none"></em>sea landing</span>':'')+(G.showPower!==false?'<span><em style="background:#0a1520;border:1px solid #8aa;width:14px"></em>strength: combat power, bar vs. strongest nation</span>':'');
 }
 
 /* ====================== input (mouse, touch, pinch) ====================== */
@@ -1226,7 +1297,7 @@ window.addEventListener('keydown',e=>{if((e.key==='s'||e.key==='S')&&!e.ctrlKey&
 function hover(e){if(!$('#pop').hidden){$('#tip').hidden=true;return}const i=cellAt(e.clientX,e.clientY);showTip(e,i)}
 function showTip(e,i){const tip=$('#tip');if(i<0||G.owner[i]<0){tip.hidden=true;return}
   const o=G.countries[G.owner[i]],og=G.countries[WD.origin[i]];const al=G.alliances[o.alliance];
-  const ci=WD.cityAt[i],nc=nearestCity(i);const place=ci>=0?`<b>City of ${esc(WD.cities[ci].name)}</b> · ${WD.cities[ci].pop}M people`:nc.ct&&nc.d<=WD.W/24?`${esc(districtName(i))} district, ${nc.d<=1.5?'':'outskirts of '}${esc(nc.ct.name)}`:`${esc(districtName(i))} district`;
+  const ci=WD.cityAt[i],nc=nearestCity(i);const place=ci>=0?`<b>${WD.cities[ci].port?'Port':'City'} of ${esc(WD.cities[ci].name)}</b> · ${WD.cities[ci].pop}M people`:nc.ct&&nc.d<=WD.W/24?`${esc(districtName(i))} district, ${nc.d<=1.5?'':'outskirts of '}${esc(nc.ct.name)}`:`${esc(districtName(i))} district`;
   tip.innerHTML=`<div class="st">${esc(streetName(i))}</div><div>${place}</div><div class="muted">${esc(og.name)}</div>`+
    (o.id!==og.id?`<div style="color:var(--red)">Occupied by ${esc(o.name)}</div>`:'')+`<div class="muted"><span class="sw" style="background:${allyColor(al)}"></span> ${esc(al.name)}</div>`;
   const r=cv.parentElement.getBoundingClientRect();tip.hidden=false;
@@ -1269,7 +1340,7 @@ function showPop(i,e){
     <p class="small" style="margin:4px 0"><span class="sw" style="background:${allyColor(al)}"></span> <b>${esc(al.name)}</b></p>
     <p style="margin:4px 0">${rel}${c.alive?'':' <span class="pill war">annexed</span>'}</p>
     <p class="small muted" style="margin:6px 0 0">${cityI>=0?'City of '+esc(WD.cities[cityI].name):esc(streetName(i))}${og.id!==c.id?` · occupied ${esc(og.name)} land`:''}</p>
-    ${G.started&&c.alive?`<p class="small mono muted" style="margin:4px 0 0">army ${fmt(c.army)} · ${c.cells} streets · ${c.fp}</p>`:''}
+    ${G.started&&c.alive?`<p class="small mono muted" style="margin:4px 0 0">army ${fmt(c.army)}${c.coastCells?' · fleet '+fmt(c.navy||0):''} · ${c.cells} streets · ${c.fp}</p>`:''}
     ${acts?`<div class="row">${acts}</div>`:''}`;
   pop.hidden=false;placePop();
   pop.querySelectorAll('[data-pa]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const a=b.dataset.pa;
@@ -1347,12 +1418,16 @@ function renderCommand(el){
       <div class="slider"><span>Economy</span><input type="range" id="pEco" min="0" max="100"><b class="mono" id="vEco"></b></div>
       <div class="slider"><span>Science</span><input type="range" id="pSci" min="0" max="100"><b class="mono" id="vSci"></b></div>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin:4px 0 8px"><button class="btn sm" data-preset="70,15,15">War footing</button><button class="btn sm" data-preset="40,30,30">Balanced</button><button class="btn sm" data-preset="20,50,30">Growth</button><button class="btn sm" data-preset="25,20,55">Research</button></div>
-      <details class="fold"><summary>How the budget works</summary><p class="muted small">The three sliders always add up to 100%: raising one takes from the other two. Military buys and maintains troops (each troop costs upkeep). Science makes every troop stronger. Economy grows the income that pays for both. Every line has diminishing returns, so pouring everything into one is never best: an all-military budget runs out of recruits to train and its troops fight with old weapons. To give one nation its own budget, open it in Intel.</p></details>
+      <details class="fold"><summary>How the budget works</summary><p class="muted small">The three sliders always add up to 100%: raising one takes from the other two. Military buys and maintains troops (each troop costs upkeep), and coastal members spend part of it on ships (see Navy below). Science makes every troop stronger. Economy grows the income that pays for both. Every line has diminishing returns, so pouring everything into one is never best: an all-military budget runs out of recruits to train and its troops fight with old weapons. To give one nation its own budget, open it in Intel.</p></details>
       <div class="card" id="proj" style="margin:8px 0"></div>
       <h3>Weapons program <span class="muted small" style="text-transform:none;letter-spacing:0">· science turned into troops</span></h3>
       <label class="chk"><input type="checkbox" id="oAutoConv"> <span><b>Automatic</b> (recommended)<br><span class="muted small">At peace your science is saved, so every troop fights better. At war it's turned into troops, at full rate unless you're clearly winning, and any member about to be overrun converts extra at once.</span></span></label>
       <div class="slider"><span>Convert</span><input type="range" id="pConv" min="0" max="100" step="5"><b class="mono" id="vConv"></b></div>
       <p class="muted small" id="convInfo"></p>
+      <h3>Navy <span class="muted small" style="text-transform:none;letter-spacing:0">· share of military money spent on ships</span></h3>
+      <label class="chk"><input type="checkbox" id="oAutoNav"> <span><b>Automatic</b> (recommended)<br><span class="muted small">Each coastal member builds more ships when its enemies are across the water, and few when its wars are on land. Landlocked members build none.</span></span></label>
+      <div class="slider"><span>Fleet</span><input type="range" id="pNav" min="0" max="60" step="5"><b class="mono" id="vNav"></b></div>
+      <p class="muted small" id="navInfo"></p>
       <h3>Automation</h3>
       <label class="chk"><input type="checkbox" id="oAuto"> <span>Auto-command members without orders</span></label>
       <label class="chk"><input type="checkbox" id="oPilot"> <span>Autopilot: let the AI run my whole alliance</span></label>
@@ -1360,7 +1435,7 @@ function renderCommand(el){
       <label class="chk"><input type="checkbox" id="oPause"> <span>Pause on major events (betrayals, war, peace offers)</span></label>
       <h3>Member nations <span class="muted small" style="text-transform:none;letter-spacing:0">· tap one, then tap an enemy on the map</span></h3>
       <div class="list" id="cmdMembers"></div></div>`;
-    const setPol=p=>{const A=G.alliances[G.playerAlliance];A.policy={...p,conv:A.policy.conv||0};
+    const setPol=p=>{const A=G.alliances[G.playerAlliance];A.policy={...p,conv:A.policy.conv||0,nav:A.policy.nav??25};
       if(G.autopilot){G.autopilot=false;$('#oPilot').checked=false;toast('Autopilot off: you now set the budget')}
       else if(G.tailor!==false){G.tailor=false;$('#oTailor').checked=false;toast('Tailored budgets off: every member without its own budget now uses these sliders')}
       ['mil','eco','sci'].forEach(k=>$('#p'+k[0].toUpperCase()+k.slice(1)).value=A.policy[k]);pctLabels();renderMembers();save()};
@@ -1369,6 +1444,10 @@ function renderCommand(el){
       if(G.autoConv!==false){G.autoConv=false;$('#oAutoConv').checked=false;toast('Weapons program on manual: the slider sets the rate')}
       G.alliances[G.playerAlliance].policy.conv=+$('#pConv').value;pctLabels();save()};
     $('#oAutoConv').onchange=e=>{G.autoConv=e.target.checked;if(G.autoConv)autoConvert(G.alliances[G.playerAlliance]);save();renderPanel()};
+    $('#pNav').oninput=()=>{if(G.autopilot){G.autopilot=false;$('#oPilot').checked=false}
+      if(G.navAuto!==false){G.navAuto=false;$('#oAutoNav').checked=false;toast('Navy on manual: the slider sets the fleet share')}
+      G.alliances[G.playerAlliance].policy.nav=+$('#pNav').value;pctLabels();save()};
+    $('#oAutoNav').onchange=e=>{G.navAuto=e.target.checked;save();renderPanel()};
     el.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{const [m,e,s]=b.dataset.preset.split(',').map(Number);setPol({mil:m,eco:e,sci:s})});
     $('#oAuto').onchange=e=>{G.autoCommand=e.target.checked;save()};
     $('#oPilot').onchange=e=>{G.autopilot=e.target.checked;save();renderPanel()};
@@ -1382,8 +1461,13 @@ function renderCommand(el){
   }
   const A2=G.alliances[G.playerAlliance];
   const ae=document.activeElement;
-  if(!holding($('#cmdRoot'))){const np=normPol(A2.policy);$('#pMil').value=np.mil;$('#pEco').value=np.eco;$('#pSci').value=np.sci;$('#pConv').value=A2.policy.conv||0}
-  ['#pMil','#pEco','#pSci','#pConv'].forEach(s=>$(s).disabled=false);$('#oAutoConv').checked=G.autoConv!==false;
+  if(!holding($('#cmdRoot'))){const np=normPol(A2.policy);$('#pMil').value=np.mil;$('#pEco').value=np.eco;$('#pSci').value=np.sci;$('#pConv').value=A2.policy.conv||0;$('#pNav').value=A2.policy.nav??25}
+  ['#pMil','#pEco','#pSci','#pConv','#pNav'].forEach(s=>$(s).disabled=false);$('#oAutoConv').checked=G.autoConv!==false;$('#oAutoNav').checked=G.navAuto!==false;
+  {const mem=members(G.playerAlliance),coastal=mem.filter(c=>c.coastCells);const fleet=mem.reduce((t,c)=>t+(c.navy||0),0),ports=mem.reduce((t,c)=>t+(c.ports||0),0),blue=mem.filter(blueWater).length;
+   const avg=coastal.length?coastal.reduce((t,c)=>t+navShare(c),0)/coastal.length:0;let foe=0;
+   for(const c of mem)for(const l of adj[c.id]){if(l.border&&!l.sea)continue;const d=G.countries[l.d];if(d.alive&&atWar(G.playerAlliance,d.alliance))foe=Math.max(foe,navPw(d))}
+   $('#navInfo').textContent=(G.navAuto!==false?'Automatic':'Manual')+`: coastal members put ${Math.round(avg*100)}% of military money into ships on average. Alliance fleet ${fmt(fleet)} · ${ports} port${ports!==1?'s':''} · ${blue} blue-water member${blue!==1?'s':''}.`+
+     (foe?` Strongest enemy fleet facing you: ${fmt(foe)} (your strongest: ${fmt(Math.max(0,...mem.map(navPw)))}).`:'')}
   {const mem=members(G.playerAlliance);const gain=mem.reduce((t,c)=>t+(c.lastConv||0),0);const avgSci=mem.reduce((t,c)=>t+c.sci,0)/Math.max(1,mem.length);
    const avgTm=mem.reduce((t,c)=>t+tm(c),0)/Math.max(1,mem.length);
    const auto=G.autoConv!==false;
@@ -1402,12 +1486,12 @@ function renderMembers(){const el=$('#cmdMembers');if(!el)return;const mem=membe
   el.innerHTML=mem.map(c=>{const st=statusOf(c);const ordered=c.order>=0?'order':c.order===-2?'hold':'auto';
     return`<div class="li" data-c="${c.id}"><span class="sw" style="background:rgb(${countryRGB(c).join(',')})"></span>
       <div class="nm"><b>${esc(c.name)}</b>${c.id===G.playerCountry?' <span class="pill home">home</span>':''}<div class="sub">${esc(st)} · ${ordered} · ${wealthClass(c)} · ${budgetStr(polOf(c))}${c.ownPol?' (own)':''} mil/eco/sci</div></div>
-      <div class="mono small" style="text-align:right">${fmt(c.army)} army<div class="sub">${c.cells} streets</div></div></div>`}).join('')||'<p class="muted">No member nations left.</p>';
+      <div class="mono small" style="text-align:right">${fmt(c.army)} army<div class="sub">${c.coastCells?'fleet '+fmt(c.navy||0)+' · ':''}${c.cells} streets</div></div></div>`}).join('')||'<p class="muted">No member nations left.</p>';
 }
 function fmtPop(n){return n>=1e7?(n/1e6).toFixed(0)+'M':n>=1e6?(n/1e6).toFixed(1)+'M':Math.round(n/1e3)+'k'}
 function budgetStr(p){const s=Math.max(1,p.mil+p.eco+p.sci);return`${Math.round(p.mil/s*100)}/${Math.round(p.eco/s*100)}/${Math.round(p.sci/s*100)}`}
 function pctLabels(){const A=G.alliances[G.playerAlliance].policy;const s=Math.max(1,A.mil+A.eco+A.sci);
-  $('#vConv').textContent=((A.conv||0)*.04).toFixed(1)+'%';
+  $('#vConv').textContent=((A.conv||0)*.04).toFixed(1)+'%';{const v=$('#vNav');if(v)v.textContent=(A.nav??25)+'%'}
   $('#vMil').textContent=Math.round(A.mil/s*100)+'%';$('#vEco').textContent=Math.round(A.eco/s*100)+'%';$('#vSci').textContent=Math.round(A.sci/s*100)+'%';renderProj()}
 // what the budget buys: projected alliance strength (no fighting) for your budget against single-line budgets
 function renderProj(){const el=$('#proj');if(!el)return;const mem=members(G.playerAlliance);if(!mem.length){el.innerHTML='';return}
@@ -1440,12 +1524,12 @@ function renderIntel(el){
   const isHome=c.id===G.playerCountry;
   let h=wealthTable()+`<div class="card ${isHome?'home':c.alliance===pa?'you':''}"><div class="small muted">${esc(reg.name)}</div><h2>${isHome?`<span class="sw" style="background:${HOME_COLOR}"></span> `:''}${esc(c.name)}${isHome?' <span class="pill home">your home nation</span>':''}${c.alive?'':' <span class="pill war">annexed</span>'}</h2>
     <p class="small"><span class="sw" style="background:${allyColor(al)}"></span> ${esc(al.name)} ${c.alliance===pa?'<span class="pill you">your alliance</span>':atWar(pa,c.alliance)?'<span class="pill war">at war</span>':'<span class="pill peace">at peace</span>'}</p></div>`;
-  if(c.alive)h+=`<dl class="kv"><dt>Army</dt><dd>${fmt(c.army)}</dd><dt>Combat power</dt><dd>${fmt(pw(c))}</dd><dt>Economy</dt><dd>${fmt(c.econ)} (income ${(c.lastIncome||0).toFixed(1)}/mo)</dd>
+  if(c.alive)h+=`<dl class="kv"><dt>Army</dt><dd>${fmt(c.army)}</dd><dt>Combat power</dt><dd>${fmt(pw(c))}</dd><dt>Fleet</dt><dd>${c.coastCells?`${fmt(c.navy||0)} · ${c.ports||0} port${c.ports===1?'':'s'}${blueWater(c)?' · blue-water':''} · ${Math.round(navShare(c)*100)}% of military`:'none (landlocked)'}</dd><dt>Economy</dt><dd>${fmt(c.econ)} (income ${(c.lastIncome||0).toFixed(1)}/mo)</dd>
     <dt>Science</dt><dd>${c.sci.toFixed(2)} (×${tm(c).toFixed(2)} in battle)</dd>${c.lastConv?`<dt>Weapons program</dt><dd>+${fmt(c.lastConv)} troops/mo from science</dd>`:''}
     <dt>Capital</dt><dd>${esc(c.capName)}</dd><dt>Economy type</dt><dd>${NE(c).name}</dd><dt>Foreign policy</dt><dd>${c.fp}</dd><dt>Status</dt><dd>${esc(statusOf(c))}</dd></dl>
     <p class="muted small">${FP_DESC[c.fp]}</p>`;
   const held=WD.cities.filter(ct=>G.owner[ct.cell]===c.id).sort((a,b)=>b.pop-a.pop);
-  if(c.alive)h+=`<h3>Cities held (${held.length})</h3><p class="small">${held.map(ct=>esc(ct.name)+(ct.cell===c.capital?' ★':'')).join(' · ')||'<span class="muted">None</span>'}</p>`;
+  if(c.alive)h+=`<h3>Cities held (${held.length})</h3><p class="small">${held.map(ct=>esc(ct.name)+(ct.port?' ⚓':'')+(ct.cell===c.capital?' ★':'')).join(' · ')||'<span class="muted">None</span>'}</p>`;
   if(c.alive){const rank=cs.filter(x=>x.alive).sort((a,b)=>(b.lastIncome||0)-(a.lastIncome||0)).indexOf(c)+1;const rec=smartSplit(c,'war');const cur=polOf(c);
     h+=`<h3>Wealth</h3><dl class="kv"><dt>Total wealth</dt><dd>${fmtMoney(totalWealth(c))}</dd><dt>Class</dt><dd>${wealthClass(c)} (#${rank} by income of ${cs.filter(x=>x.alive).length})</dd><dt>Income</dt><dd>${(c.lastIncome||0).toFixed(1)}/mo · ${wealthRatio(c).toFixed(2)}× world average</dd>
       <dt>Population</dt><dd>${fmtPop(c.popNow||c.pop)}</dd><dt>Income per person</dt><dd>${perCapita(c).toFixed(2)}× average</dd>
@@ -1469,12 +1553,12 @@ function renderIntel(el){
       const enemies=[];for(const l of adj[c.id]){const d=cs[l.d];if(d.alive&&atWar(pa,d.alliance))enemies.push({d,l})}
       h+=`<h3>Orders for ${esc(c.name)}</h3><div class="row"><button class="btn sm ${c.order===-1?'primary':''}" data-ord="-1">Auto</button><button class="btn sm ${c.order===-2?'primary':''}" data-ord="-2">Hold &amp; defend (+10%)</button></div>`;
       h+=enemies.length?`<p class="small muted" style="margin-top:10px">Attack a neighbouring enemy, or tap an enemy nation on the map:</p><div class="list">${enemies.sort((a,b)=>pw(a.d)-pw(b.d)).map(({d,l})=>{const r=frontOdds(c,d,l);
-        return`<div class="li" data-ord="${d.id}"><span class="sw" style="background:rgb(${countryRGB(d).join(',')})"></span><div class="nm">${esc(d.name)}<div class="sub">${l.border?l.border+' street front':'across the sea'} · odds ${oddsWord(r)}</div></div><span class="pill ${c.order===d.id?'you':''}">${c.order===d.id?'attacking':'attack'}</span></div>`}).join('')}</div>`:'<p class="small muted">No enemy nations border this member.</p>';
+        return`<div class="li" data-ord="${d.id}"><span class="sw" style="background:rgb(${countryRGB(d).join(',')})"></span><div class="nm">${esc(d.name)}<div class="sub">${frontLabel(c,d,l)} · odds ${oddsWord(r)}</div></div><span class="pill ${c.order===d.id?'you':''}">${c.order===d.id?'attacking':'attack'}</span></div>`}).join('')}</div>`:'<p class="small muted">No enemy nations border this member.</p>';
       G.lastMember=c.id;
     }else if(c.alliance!==pa&&atWar(pa,c.alliance)&&!G.autopilot){
       const mine=members(pa).filter(m=>linkOf(m.id,c.id));
       h+=`<h3>Strike ${esc(c.name)}</h3>`+(mine.length?`<div class="list">${mine.map(m=>{const l=linkOf(m.id,c.id);const r=frontOdds(m,c,l);
-        return`<div class="li" data-strike="${m.id}"><span class="sw" style="background:rgb(${countryRGB(m).join(',')})"></span><div class="nm">${esc(m.name)}<div class="sub">odds ${oddsWord(r)} · ${esc(statusOf(m))}</div></div><span class="pill ${m.order===c.id?'you':''}">${m.order===c.id?'ordered':'send'}</span></div>`}).join('')}</div>
+        return`<div class="li" data-strike="${m.id}"><span class="sw" style="background:rgb(${countryRGB(m).join(',')})"></span><div class="nm">${esc(m.name)}<div class="sub">${frontLabel(m,c,l)} · odds ${oddsWord(r)} · ${esc(statusOf(m))}</div></div><span class="pill ${m.order===c.id?'you':''}">${m.order===c.id?'ordered':'send'}</span></div>`}).join('')}</div>
         <div class="row" style="margin-top:8px"><button class="btn sm primary" data-strikeall="1">All bordering members attack</button></div>`:'<p class="small muted">None of your members border this nation yet.</p>');
     }else if(c.alliance!==pa&&!atWar(pa,c.alliance)){
       const tr=(G.truce[wkey(c.alliance,pa)]||0)>G.turn;
@@ -1542,7 +1626,7 @@ function renderGuide(el){
     <li><b>Streets:</b> every square on the map is a street block. Fronts take them one by one. Hover or tap any square to see its street name.</li>
     <li><b>Surrender:</b> a nation surrenders when its capital falls or it drops below ${Math.round(G.settings.cap*100)}% of its home streets. Its land goes to the conqueror.</li>
     <li><b>Betrayal:</b> any nation may backstab its alliance. The rest fracture by foreign policy (Loyalist, Pragmatist, Opportunist, Isolationist). You can betray too, in the World tab.</li>
-    <li><b>Sea:</b> nations within 5 squares across water can launch amphibious attacks at reduced strength.</li>
+    <li><b>Navy:</b> coastal nations spend part of their military money on ships (automatic by default; set it yourself under Navy in Command). Ports, the coastal cities ringed in blue on the map, are shipyards: every port a nation holds makes its ships cheaper, so they are worth capturing. On every front that crosses water the fleets fight for sea control. The side that controls the sea lands its troops at full strength and takes streets quickly, while troops with no fleet behind them land at a fraction of their strength. A <i>blue-water</i> fleet (it holds a port and is at least ¾ the size of the average coastal fleet) can also invade coasts about three times farther away across open ocean. Landings show as dashed arrows, and the Intel tab shows each sea front's sea control.</li>
     <li><b>Bering Strait:</b> the map wraps at the date line, so Siberia and Alaska face each other: whoever holds Chukotka can invade Alaska (and the reverse).</li>
   </ol>
   <h3>Ways to make games faster</h3>
