@@ -1880,7 +1880,9 @@ if(load()){
   // restore setup selects so a later "new game" keeps the same choices
   const s=G.settings;diffSel=DIFF[s.difficulty]?s.difficulty:'medium';syncDiff();$('#sMap').value=s.mapSize;$('#sCountries').value=s.countries;$('#sAlliances').value=s.alliances;$('#sEcon').value=s.econ;$('#sMil').value=s.mil;$('#sFp').value=s.fp;$('#sLen').value=s.len;$('#sWin').value=s.win;$('#sCap').value=s.cap;$('#sClock').value=s.clock;
   descs();enterGame();toast(`Progress restored: ${dateStr(G.turn)}. Press a speed button to continue.`);
-  if(G.over)setTimeout(()=>toast(G.over.kind==='defeat'?'This campaign has ended. Open Game for a new one.':'This campaign has ended. Open Game to keep playing or start a new one.'),2800);
+  if(G.over&&G.over.kind==='defeat')setTimeout(()=>toast('This campaign has ended. Open Game for a new one.'),2800);
+  else if(G.over&&G.countries[G.playerCountry].alive)setTimeout(()=>notify('This war is over',`<p>${G.over.kind==='victory'?`Your nation <b>${esc(G.countries[G.playerCountry].name)}</b> won this world.`:'Time ran out in this campaign.'}</p><p>You can keep playing in this world with no clock and no end: free conquered nations, face uprisings and fight on.</p>`,
+    [{label:'New game',fn:()=>newGamePrompt(true)},{label:'Keep playing',cls:'primary',fn:()=>startFreeplay()}]),1200);
 }else showSetup(true);
 requestAnimationFrame(frame);
 </script>
