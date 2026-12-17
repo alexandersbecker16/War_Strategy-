@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Iron Meridian</title>
+<meta name="claude:search" content="A browser strategy war game on a real world map: lead an alliance of nations, set military, economy and science budgets, direct attacks street by street, and command navies across the sea. Glowing bright-spot cities such as New York, Tokyo and Singapore can be developed with investments in education, science and tech to raise national power. Similar to grand strategy and Risk-style conquest games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
@@ -44,6 +45,14 @@ main{flex:1;display:flex;min-height:0}
 #pop .x{position:absolute;right:6px;top:6px;background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;line-height:1;padding:2px 6px}
 #pop .row{margin-top:10px}
 #pop .btn{flex:1}
+#pop .dev{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+#pop .dev .hd{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+#pop .dev .glow{color:#ffe6a6;font-weight:600}
+.devrow{display:grid;grid-template-columns:62px 1fr 26px auto;gap:6px;align-items:center;margin-top:5px;font-size:12px}
+.devrow .bar{height:5px}
+.devrow .btn{flex:none;padding:3px 7px;font-size:11px}
+.brightbar{height:6px;margin:5px 0 2px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
+.brightbar i{display:block;height:100%;background:linear-gradient(90deg,#b98a2a,#ffe6a6)}
 #tip{position:absolute;pointer-events:none;background:rgba(10,19,30,.95);border:1px solid var(--line);padding:6px 9px;font-size:12px;border-radius:3px;max-width:260px;z-index:5}
 #tip .st{font-family:var(--mono);color:var(--amber)}
 #legend{position:absolute;left:10px;top:10px;font:11px var(--mono);color:var(--muted);background:rgba(10,19,30,.82);backdrop-filter:blur(4px);padding:6px 9px;border:1px solid var(--line);border-radius:var(--r);max-width:60%;line-height:1.7}
@@ -322,6 +331,16 @@ const ALLY_COLORS=['#e05a47','#3f8efc','#2fbf71','#22c3c3','#9aa5b1','#f07c2c','
 const BANNED_HUES=h=>(h>=38&&h<=70)||(h>=255&&h<=345);
 // Real cities: name|latitude|longitude|metro population (millions)
 const CITY_DATA="New York|40.71|-74.01|19;Los Angeles|34.05|-118.24|13;Chicago|41.88|-87.63|9.5;Houston|29.76|-95.37|7;Dallas|32.78|-96.8|7.6;Washington|38.9|-77.04|6.3;Miami|25.76|-80.19|6.1;Atlanta|33.75|-84.39|6;Philadelphia|39.95|-75.17|6.2;Boston|42.36|-71.06|4.9;Phoenix|33.45|-112.07|4.9;San Francisco|37.77|-122.42|4.7;Seattle|47.61|-122.33|4;Denver|39.74|-104.99|3;Minneapolis|44.98|-93.27|3.6;Detroit|42.33|-83.05|4.3;Toronto|43.65|-79.38|6.2;Montreal|45.5|-73.57|4.3;Vancouver|49.28|-123.12|2.6;Calgary|51.05|-114.07|1.5;Winnipeg|49.9|-97.14|0.8;Anchorage|61.22|-149.9|0.3;Mexico City|19.43|-99.13|21.8;Guadalajara|20.67|-103.35|5.3;Monterrey|25.69|-100.32|5.3;Havana|23.11|-82.37|2.1;Guatemala City|14.63|-90.51|3;Panama City|8.98|-79.52|1.9;Santo Domingo|18.49|-69.93|3.3;Halifax|44.65|-63.57|0.4;Nuuk|64.18|-51.72|0.02;Reykjavik|64.15|-21.94|0.2;Yellowknife|62.45|-114.37|0.02;Edmonton|53.55|-113.49|1.4;Salt Lake City|40.76|-111.89|1.2;New Orleans|29.95|-90.07|1.3;São Paulo|-23.55|-46.63|22;Rio de Janeiro|-22.91|-43.17|13.6;Buenos Aires|-34.6|-58.38|15.4;Lima|-12.05|-77.04|11;Bogotá|4.71|-74.07|11;Santiago|-33.45|-70.67|6.8;Caracas|10.48|-66.9|2.9;Belo Horizonte|-19.92|-43.94|6;Brasília|-15.79|-47.88|4.8;Salvador|-12.97|-38.5|4;Recife|-8.05|-34.88|4.1;Fortaleza|-3.73|-38.52|4;Manaus|-3.12|-60.02|2.3;Belém|-1.46|-48.5|2.5;Porto Alegre|-30.03|-51.23|4.2;Quito|-0.18|-78.47|2;Guayaquil|-2.17|-79.92|3;La Paz|-16.5|-68.15|1.9;Montevideo|-34.9|-56.16|1.8;Asunción|-25.26|-57.58|3.4;Medellín|6.24|-75.58|4;Córdoba|-31.42|-64.18|1.6;Punta Arenas|-53.16|-70.91|0.1;London|51.51|-0.13|9.5;Paris|48.86|2.35|11;Berlin|52.52|13.4|3.6;Madrid|40.42|-3.7|6.7;Barcelona|41.39|2.17|5.6;Rome|41.9|12.5|4.3;Milan|45.46|9.19|3.1;Lisbon|38.72|-9.14|2.9;Amsterdam|52.37|4.9|2.5;Brussels|50.85|4.35|2.1;Vienna|48.21|16.37|1.9;Warsaw|52.23|21.01|1.8;Prague|50.08|14.44|1.3;Budapest|47.5|19.04|1.8;Stockholm|59.33|18.07|1.6;Oslo|59.91|10.75|1.1;Copenhagen|55.68|12.57|1.3;Helsinki|60.17|24.94|1.3;Dublin|53.35|-6.26|1.3;Manchester|53.48|-2.24|2.8;Hamburg|53.55|9.99|1.8;Munich|48.14|11.58|1.5;Athens|37.98|23.73|3.2;Bucharest|44.43|26.1|1.8;Belgrade|44.79|20.45|1.4;Sofia|42.7|23.32|1.3;Kyiv|50.45|30.52|3;Minsk|53.9|27.56|2;Moscow|55.76|37.62|12.6;Saint Petersburg|59.93|30.34|5.4;Kazan|55.79|49.12|1.3;Novosibirsk|55.03|82.92|1.6;Yekaterinburg|56.84|60.6|1.5;Omsk|54.99|73.37|1.1;Krasnoyarsk|56.01|92.85|1.1;Irkutsk|52.29|104.3|0.6;Yakutsk|62.03|129.73|0.3;Vladivostok|43.12|131.89|0.6;Murmansk|68.97|33.08|0.3;Norilsk|69.35|88.2|0.2;Magadan|59.56|150.8|0.1;Volgograd|48.71|44.51|1;Lyon|45.76|4.84|2.3;Marseille|43.3|5.37|1.8;Glasgow|55.86|-4.25|1.7;Riga|56.95|24.11|0.6;Arkhangelsk|64.54|40.54|0.3;Khabarovsk|48.48|135.08|0.6;Petropavlovsk|53.02|158.65|0.2;Istanbul|41.01|28.98|15.6;Ankara|39.93|32.86|5.7;Tehran|35.69|51.39|9.4;Baghdad|33.31|44.36|7.5;Riyadh|24.71|46.68|7.7;Jeddah|21.49|39.19|4.7;Dubai|25.2|55.27|3.5;Doha|25.29|51.53|2.4;Kuwait City|29.38|47.99|3;Cairo|30.04|31.24|21.3;Alexandria|31.2|29.92|5.4;Tel Aviv|32.09|34.78|4.2;Amman|31.95|35.93|4.6;Damascus|33.51|36.29|2.5;Beirut|33.89|35.5|2.4;Sana'a|15.37|44.19|3.3;Muscat|23.59|58.41|1.6;Mashhad|36.3|59.6|3.3;Casablanca|33.57|-7.59|3.8;Algiers|36.75|3.06|2.8;Tunis|36.81|10.18|2.4;Tripoli|32.89|13.19|1.2;Khartoum|15.5|32.56|6;Baku|40.41|49.87|2.3;Tbilisi|41.72|44.79|1.1;Tamanrasset|22.79|5.52|0.1;Lagos|6.52|3.38|15.4;Kinshasa|-4.44|15.27|15.6;Johannesburg|-26.2|28.05|6.2;Cape Town|-33.92|18.42|4.8;Durban|-29.86|31.03|3.2;Nairobi|-1.29|36.82|5.1;Addis Ababa|9.03|38.74|5.2;Dar es Salaam|-6.79|39.21|7.4;Luanda|-8.84|13.23|9;Accra|5.6|-0.19|2.6;Abidjan|5.36|-4.01|5.6;Dakar|14.72|-17.47|3.3;Kano|12|8.52|4.2;Kampala|0.35|32.58|3.7;Mogadishu|2.05|45.32|2.6;Antananarivo|-18.88|47.51|3.7;Maputo|-25.97|32.57|1.1;Harare|-17.83|31.05|1.6;Lusaka|-15.39|28.32|3.1;Bamako|12.64|-8|2.8;Niamey|13.51|2.11|1.4;N'Djamena|12.13|15.06|1.5;Douala|4.05|9.77|3.9;Kigali|-1.94|30.06|1.2;Lubumbashi|-11.66|27.48|2.6;Windhoek|-22.56|17.08|0.4;Kisangani|0.52|25.19|1.3;Mumbai|19.08|72.88|21;Delhi|28.61|77.21|32;Kolkata|22.57|88.36|15;Bengaluru|12.97|77.59|13;Chennai|13.08|80.27|11.5;Hyderabad|17.39|78.49|10.5;Ahmedabad|23.02|72.57|8.5;Karachi|24.86|67.01|16.8;Lahore|31.55|74.34|13.5;Islamabad|33.68|73.05|1.2;Dhaka|23.81|90.41|23;Kathmandu|27.72|85.32|1.5;Colombo|6.93|79.86|0.8;Kabul|34.56|69.21|4.6;Tashkent|41.3|69.24|2.6;Almaty|43.24|76.89|2;Astana|51.17|71.45|1.3;Tokyo|35.68|139.69|37;Osaka|34.69|135.5|19;Sapporo|43.06|141.35|2;Fukuoka|33.59|130.4|2.6;Seoul|37.57|126.98|25;Busan|35.18|129.08|3.4;Pyongyang|39.04|125.76|3.1;Beijing|39.9|116.41|21.5;Shanghai|31.23|121.47|28;Guangzhou|23.13|113.26|18.7;Shenzhen|22.54|114.06|17.6;Chongqing|29.56|106.55|17;Chengdu|30.57|104.07|16;Wuhan|30.59|114.31|11;Xi'an|34.34|108.94|12.9;Tianjin|39.34|117.36|13.9;Harbin|45.8|126.53|10;Shenyang|41.81|123.43|9;Kunming|25.04|102.71|8.4;Urumqi|43.83|87.62|4;Lhasa|29.65|91.17|0.9;Hong Kong|22.32|114.17|7.5;Taipei|25.03|121.57|7;Ulaanbaatar|47.89|106.91|1.6;Lanzhou|36.06|103.83|4;Jakarta|-6.21|106.85|34;Surabaya|-7.25|112.75|3;Medan|3.6|98.67|2.4;Manila|14.6|120.98|14.4;Davao|7.19|125.46|1.8;Bangkok|13.76|100.5|17;Ho Chi Minh City|10.82|106.63|9;Hanoi|21.03|105.85|8;Kuala Lumpur|3.14|101.69|8.4;Singapore|1.35|103.82|5.9;Yangon|16.87|96.2|5.6;Phnom Penh|11.56|104.92|2.3;Makassar|-5.15|119.43|1.5;Port Moresby|-9.44|147.18|0.4;Sydney|-33.87|151.21|5.3;Melbourne|-37.81|144.96|5.1;Brisbane|-27.47|153.03|2.6;Perth|-31.95|115.86|2.1;Adelaide|-34.93|138.6|1.4;Darwin|-12.46|130.84|0.15;Alice Springs|-23.7|133.88|0.03;Auckland|-36.85|174.76|1.7;Christchurch|-43.53|172.64|0.4;Honolulu|21.31|-157.86|1;Suva|-18.14|178.44|0.2";
+// Cities added with the bright spots: real innovation hubs the original list was missing (new games only, so old saves keep their map)
+const EXTRA_CITY_DATA="Zurich|47.37|8.54|1.4;Austin|30.27|-97.74|2.4;Hangzhou|30.27|120.16|10;San Diego|32.72|-117.16|3.3";
+const EXTRA_CITIES=EXTRA_CITY_DATA.split(';').map(r=>{const [n,la,lo,p]=r.split("|");return{name:n,lat:+la,lon:+lo,pop:+p}});
+/* Bright spots: the world's real centres of education, science and technology (education|science|tech, 0-100).
+   Every other city starts dim. Brightness is the average of the three. */
+const BRIGHT_DATA="San Francisco|86|88|98;Boston|96|92|78;New York|84|76|82;Seattle|76|74|88;Los Angeles|74|66|72;Austin|66|58|78;San Diego|70|78|66;Washington|76|74|56;Chicago|72|64|58;Toronto|78|68|70;Montreal|74|70|60;Vancouver|66|58|62;"+
+ "London|90|84|80;Paris|84|80|66;Berlin|72|70|74;Munich|76|80|72;Zurich|86|90|74;Amsterdam|74|68|72;Stockholm|76|72|78;Helsinki|78|72|70;Copenhagen|76|72|64;Dublin|66|58|72;Tel Aviv|70|76|86;Moscow|68|70|56;"+
+ "Tokyo|84|84|86;Seoul|80|78|90;Singapore|88|78|88;Shenzhen|60|70|92;Shanghai|72|72|80;Beijing|84|84|80;Hangzhou|62|62|78;Hong Kong|80|68|72;Taipei|74|74|84;Osaka|72|70|66;"+
+ "Bengaluru|58|62|80;Sydney|78|66|62;Melbourne|80|68|58;Dubai|56|46|70;São Paulo|54|50|54;Mumbai|50|48|56";
+const BRIGHT={};for(const r of BRIGHT_DATA.split(';')){const [n,a,b,c]=r.split('|');BRIGHT[n]=[+a,+b,+c]}
 const CITIES=CITY_DATA.split(';').map(r=>{const [n,la,lo,p]=r.split('|');return{name:n,lat:+la,lon:+lo,pop:+p}});
 const ST_A=['Oak','Cedar','Harbor','Mill','Station','Market','Church','Victory','Liberty','Canal','Ridge','Kings','Queens','Union','Bridge','Garden','Iron','Copper','Salt','Lantern','Foundry','Chapel','Orchard','Signal','Granite','Willow','Elm','Maple','Pine','River','Hill','Park','Castle','Forge','Tower','Dock','Ferry','Rail','Meadow','Frost','Sun','Moon','Glass','Baker','Weaver','Tannery','Academy','Harvest'];
 const ST_B=['Street','Avenue','Lane','Road','Boulevard','Way','Row','Terrace','Place','Drive','Court','Crescent','Alley','Parade'];
@@ -465,6 +484,13 @@ function genWorld(settings,seed){
   {const PR=W>=480?2:1;for(const ct of cities){const x=ct.cell%W,y=(ct.cell/W)|0;let p=false;
     for(let dy=-PR;dy<=PR&&!p;dy++){const yy=y+dy;if(yy<0||yy>=H)continue;for(let dx=-PR;dx<=PR;dx++)if(!land[yy*W+(x+dx+W)%W]){p=true;break}}
     ct.port=p}}
+  // extra innovation-hub cities, placed after the nations are drawn so they don't move any capital
+  if(settings.bright)for(const ct of EXTRA_CITIES){let x=Math.floor((ct.lon+180)/360*W),y=Math.floor((yN-mil(ct.lat))/(yN-yS)*H);x=clamp(x,0,W-1);y=clamp(y,0,H-1);
+    let best=-1,bd=1e9;const R=Math.max(2,Math.round(W/90));
+    for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const j=yy*W+xx;if(!land[j]||origin[j]<0||cityAt[j]>=0)continue;const d=dx*dx+dy*dy;if(d<bd){bd=d;best=j}}
+    if(best<0)continue;const PR=W>=480?2:1;let port=false;
+    for(let dy=-PR;dy<=PR&&!port;dy++){const yy=((best/W)|0)+dy;if(yy<0||yy>=H)continue;for(let dx=-PR;dx<=PR;dx++)if(!land[yy*W+(best%W+dx+W)%W]){port=true;break}}
+    cityAt[best]=cities.length;cities.push({name:ct.name,pop:ct.pop,cell:best,port})}
   const portCities=cities.map((c,k)=>k).filter(k=>cities[k].port);
   return {W,H,N,SR,land,origin,coast,isCoast,coastWater,seaPairs,countries,cities,cityAt,portCities};
 }
@@ -532,11 +558,13 @@ let diffSel='medium';
 
 function readSettings(){return{difficulty:diffSel,mapSize:$('#sMap').value,countries:+$('#sCountries').value,alliances:+$('#sAlliances').value,
   econ:$('#sEcon').value,mil:$('#sMil').value,fp:$('#sFp').value,len:+$('#sLen').value,win:+$('#sWin').value,cap:+$('#sCap').value,clock:$('#sClock').value}}
+// the same, keeping what the current world was built with (rounded nation count, date-line wrap, extra cities), so a reload rebuilds the same map
+function keepSettings(){const o=G&&G.settings||{};return{...readSettings(),nations:o.nations,wrap:o.wrap,bright:o.bright}}
 
 function newWorld(settings,seed){
   // round the number of nations to a multiple of the alliance count, so every alliance gets the same number
   settings.nations=Math.max(settings.alliances*2,Math.round(settings.countries/settings.alliances)*settings.alliances);
-  settings.wrap=true;
+  settings.wrap=true;settings.bright=true;
   WD=genWorld(settings,seed);
   const countries=WD.countries.map(c=>({...c}));
   const alliances=assignAlliances(countries,settings.alliances,mulberry32(seed^0x9e3779b9),WD.W);
@@ -544,6 +572,7 @@ function newWorld(settings,seed){
     playerAlliance:0,playerCountry:0,log:[],tailor:true,autoCommand:true,autopilot:false,autoPause:true,lastBetrayal:-99,
     owner:Int16Array.from(WD.origin),cap:new Int32Array(WD.N).fill(-99),sel:-1};
   mark=new Uint32Array(WD.N);
+  initBright();
   assignPlayer();
   computeLinks();updateCounts();
   equalizeStart();
@@ -628,9 +657,50 @@ function projectPw(c,p,T){const E=ECOND(),X=NE(c),reg=REGIONS.find(r=>r.key===c.
     a+=inc*drShare(p.mil/sum,'mil')*E.milConv*X.milConv*K.troop*te-a*K.upkeep;
     ec*=1+K.growth*drShare(p.eco/sum,'eco')*E.growth*X.growth*reg.grow*Math.min(1,e0/ec);
     sc+=inc*drShare(p.sci/sum,'sci')*E.sciRate*X.sciRate/(K.R0*(1+K.Rs*sc))}
-  return a*(1+K.tech*sc*MILD().techW)*morale(c)}
+  return a*(1+K.tech*(sc+(c.lastBrightSci||0)*T)*MILD().techW)*morale(c)*innov(c)}
 const morale=c=>.5+.5*Math.min(1,c.cells/Math.max(1,c.origCells)); // shrinking nations lose heart
-const pw=c=>Math.max(0,c.army)*tm(c)*morale(c);
+const pw=c=>Math.max(0,c.army)*tm(c)*morale(c)*innov(c);
+/* ---- bright spots ----
+   Every city has three development levels: education, science and tech (0-100). Its brightness is their average.
+   At 40+ it's a bright spot: it glows on the map, attracts people (more income), adds research every month and
+   raises the combat power of the nation that holds it (innovation multiplier, up to ×1.6). Real hubs (New York,
+   Singapore, Tokyo...) start bright. Investing in a city's education, science or tech costs part of its owner's
+   economy. Captured cities lose some talent: people flee the fighting. */
+const BRIGHT_MIN=40,DEV_KEYS=['Education','Science','Tech'];
+const innov=c=>c.innov||1;
+function initBright(){
+  G.dev=WD.cities.map(ct=>{const b=BRIGHT[ct.name];if(b)return b.slice();const v=Math.round(clamp(6+ct.pop*1.3,6,30));return[v,v,v]});
+  G.talent=WD.cities.map(()=>0);G.invT=WD.cities.map(()=>[-99,-99,-99]);G.cityOwn=WD.cities.map(ct=>G.owner[ct.cell]);
+}
+const brightOf=k=>G.dev?(G.dev[k][0]+G.dev[k][1]+G.dev[k][2])/3:0;
+const brightPts=b=>b>=BRIGHT_MIN?(b/100)**2*10:0;
+function brightTier(b){return b>=80?'Global hub':b>=60?'Major bright spot':b>=BRIGHT_MIN?'Bright spot':b>=28?'Emerging':'Dim'}
+const investCost=(c,k,j)=>c.econ*(.015+.025*(G.dev[k][j]/100)**2);
+const investGain=(k,j)=>Math.max(.5,10*(1-G.dev[k][j]/110));
+function canInvest(k,j){const ct=WD.cities[k],o=G.owner[ct.cell];if(!G.started||G.over||o<0)return false;const c=G.countries[o];
+  return c.alive&&G.dev[k][j]<100&&G.invT[k][j]!==G.turn}
+function invest(k,j){const ct=WD.cities[k],c=G.countries[G.owner[ct.cell]];const b0=brightOf(k),cost=investCost(c,k,j),g=investGain(k,j);
+  c.econ=Math.max(1,c.econ-cost);G.dev[k][j]=Math.min(100,G.dev[k][j]+g);G.invT[k][j]=G.turn;G.talent[k]+=.04*g;
+  const b1=brightOf(k);updateCounts();G.dirty=true;
+  if(b0<BRIGHT_MIN&&b1>=BRIGHT_MIN&&(c.alliance===G.playerAlliance||b1>=60))addLog(`${ct.name} (${c.name}) is now a bright spot.`,c.alliance===G.playerAlliance?'p':'');
+  return{cost,g}}
+// cities near a tap: snap to the nearest city within about 12 screen pixels, so cities are easy to hit when zoomed out
+function snapCity(i){if(i<0)return i;const W=WD.W,x=i%W,y=(i/W)|0,R=Math.max(1,12*dpr/(S*viewK()));let best=-1,bd=R*R;
+  for(const ct of WD.cities){let dx=Math.abs(ct.cell%W-x);dx=Math.min(dx,W-dx);const dy=((ct.cell/W)|0)-y,d=dx*dx+dy*dy;if(d<=bd){bd=d;best=ct.cell}}
+  return best>=0?best:i}
+// monthly: talent drifts to bright spots, bright spots add research, captured cities lose talent, computer nations invest
+function brightTick(){if(!G.dev)return;const cs=G.countries;
+  for(let k=0;k<WD.cities.length;k++){const ct=WD.cities[k],o=G.owner[ct.cell],prev=G.cityOwn[k];
+    if(o!==prev&&o>=0&&prev>=0){const b=brightOf(k);for(let j=0;j<3;j++)G.dev[k][j]*=.85;G.talent[k]*=.6;
+      if(b>=BRIGHT_MIN&&(cs[o].alliance===G.playerAlliance||cs[prev].alliance===G.playerAlliance||b>=70))
+        addLog(`${ct.name}, a bright spot, fell to ${cs[o].name}. Talent fled: brightness ${Math.round(b)} → ${Math.round(brightOf(k))}.`,cs[prev].alliance===G.playerAlliance?'bad':cs[o].alliance===G.playerAlliance?'good':'')}
+    G.cityOwn[k]=o;
+    const b=brightOf(k);if(b>=BRIGHT_MIN&&o>=0){const w=allianceState(cs[o].alliance)==='war'?.5:1;G.talent[k]+=(b-30)/100*.06*w}}
+  for(const c of cs){if(!c.alive)continue;c.lastBrightSci=(c.brightPts||0)*.004;c.sci+=c.lastBrightSci;
+    if(!isAI(c.alliance)||rnd()>(allianceState(c.alliance)==='war'?.05:.12))continue;
+    let best=-1,bs=-1;for(let k=0;k<WD.cities.length;k++){if(G.owner[WD.cities[k].cell]!==c.id)continue;const sc=brightOf(k)+WD.cities[k].pop*2+rnd()*10;if(sc>bs){bs=sc;best=k}}
+    if(best<0)continue;const d=G.dev[best];const j=d.indexOf(Math.min(...d));if(canInvest(best,j))invest(best,j)}
+}
 /* ---- navy ----
    Coastal nations put part of their military money into a fleet. Ports (coastal cities) are the shipyards: the more a
    nation holds, the more ships each dollar buys. On every front that crosses water the two fleets fight for sea control,
@@ -701,8 +771,10 @@ function updateCounts(){
   for(const i of WD.coast){const o=own[i];if(o>=0)cs[o].coastCells++}
   for(const k of WD.portCities){const o=own[WD.cities[k].cell];if(o>=0)cs[o].ports++}
   for(let i=0;i<own.length;i++){const o=own[i];if(o<0)continue;const c=cs[o];c.cells++;sx[o]+=i%W;sy[o]+=(i/W)|0;
-    popNow[o]+=cellPop[org[i]];let v=cellVal[org[i]]*(org[i]===o?1:.7);const ci=WD.cityAt[i];if(ci>=0)v*=4+WD.cities[ci].pop*.6*RES();inc[o]+=v}
-  for(const c of cs){if(c.cells){c.cx=sx[c.id]/c.cells;c.cy=sy[c.id]/c.cells}c.income=inc[c.id];c.popNow=popNow[c.id]}
+    popNow[o]+=cellPop[org[i]];let v=cellVal[org[i]]*(org[i]===o?1:.7);const ci=WD.cityAt[i];if(ci>=0)v*=(4+(WD.cities[ci].pop+(G.talent?G.talent[ci]:0))*.6*RES())*(1+Math.max(0,brightOf(ci)-20)/80);inc[o]+=v}
+  for(const c of cs){if(c.cells){c.cx=sx[c.id]/c.cells;c.cy=sy[c.id]/c.cells}c.income=inc[c.id];c.popNow=popNow[c.id];c.brightPts=0;c.brightN=0}
+  if(G.dev)for(let k=0;k<WD.cities.length;k++){const o=own[WD.cities[k].cell];if(o<0)continue;const b=brightOf(k);if(b>=BRIGHT_MIN){cs[o].brightN++;cs[o].brightPts+=brightPts(b)}}
+  for(const c of cs)c.innov=Math.min(1.6,1+.08*Math.sqrt(c.brightPts));
   {const live=cs.filter(c=>c.alive&&c.popNow>0);G.avgPCI=live.reduce((t,c)=>t+c.income,0)/Math.max(1,live.reduce((t,c)=>t+c.popNow,0))}
   {const live=cs.filter(c=>c.alive&&c.income>0);G.avgInc=live.reduce((t,c)=>t+c.income,0)/Math.max(1,live.length)*.1*(G.settings?ECON[G.settings.econ].income:1)}
 }
@@ -752,6 +824,7 @@ function step(){
   const hits=resolveCombat();
   updateCounts();
   capitulations(hits);
+  brightTick();
   diplomacy();
   betrayals();
   checkEnd();
@@ -1153,6 +1226,7 @@ function load(){
     G={...o,owner:rleDecode(o.owner,WD.N),cap:new Int32Array(WD.N).fill(-99),running:false,pendingPeace:null};
     mark=new Uint32Array(WD.N);computeLinks();updateCounts();
     for(const c of G.countries)if(c.navy==null)c.navy=c.alive?c.army*NAV.init*shipyard(c):0;   // saves from before navies existed
+    if(!G.dev||G.dev.length!==WD.cities.length){initBright();updateCounts()}   // saves from before bright spots
     return true;
   }catch(e){console.error(e);return false}
 }
@@ -1217,20 +1291,28 @@ function draw(){
       const ang=Math.atan2(ey-sy,ex-sx),hs=(mine||vsMe?8:5)*dpr;ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(ex,ey);
       ctx.lineTo(ex-hs*Math.cos(ang-.45),ey-hs*Math.sin(ang-.45));ctx.lineTo(ex-hs*Math.cos(ang+.45),ey-hs*Math.sin(ang+.45));ctx.fill();}
   }
+  // bright spots: a warm night-lights glow, bigger and brighter the brighter the city
+  if(G.dev){ctx.globalCompositeOperation='lighter';
+    for(let k=0;k<WD.cities.length;k++){const b=brightOf(k);if(b<28)continue;const ct=WD.cities[k];const [x,y]=P(ct.cell%WD.W,(ct.cell/WD.W)|0);
+      const r=Math.max((5+b*.16)*dpr,cell*(.8+b/28));if(x<-r||y<-r||x>cv.width+r||y>cv.height+r)continue;
+      const a=b>=BRIGHT_MIN?.25+.6*(b-BRIGHT_MIN)/60:.18*(b-28)/12;const g=ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,`rgba(255,240,190,${a})`);g.addColorStop(.35,`rgba(255,200,95,${a*.55})`);g.addColorStop(1,'rgba(255,170,60,0)');
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+    ctx.globalCompositeOperation='source-over'}
   // cities (real) and capitals
   ctx.textAlign='center';ctx.textBaseline='top';
   const capSet=new Set(cs.filter(c=>c.alive).map(c=>c.capital));
-  for(const ct of WD.cities){const cx=ct.cell%WD.W,cy=(ct.cell/WD.W)|0;const [x,y]=P(cx,cy);
+  for(let ck=0;ck<WD.cities.length;ck++){const ct=WD.cities[ck];const cx=ct.cell%WD.W,cy=(ct.cell/WD.W)|0;const [x,y]=P(cx,cy);
     if(x<-50||y<-50||x>cv.width+50||y>cv.height+50)continue;
-    const isCap=capSet.has(ct.cell);const big=ct.pop>=8;
+    const isCap=capSet.has(ct.cell);const cb=brightOf(ck),lit=cb>=BRIGHT_MIN;const big=ct.pop>=8||cb>=60;
     if(isCap){const s=Math.max(2.5*dpr,Math.min(cell*.6,5*dpr));ctx.fillStyle='#0a0f16';ctx.fillRect(x-s-1,y-s-1,2*s+2,2*s+2);ctx.fillStyle='#e9eef4';ctx.fillRect(x-s,y-s,2*s,2*s);
       if(G.owner[ct.cell]===G.playerCountry&&G.countries[G.playerCountry].capital===ct.cell){ctx.strokeStyle='#c9a2ff';ctx.lineWidth=2.4*dpr;ctx.beginPath();ctx.arc(x,y,s+5*dpr,0,7);ctx.stroke()}}
-    else{const r=Math.max(1.6*dpr,Math.min(cell*.35,3.5*dpr));ctx.fillStyle='#0a0f16';ctx.beginPath();ctx.arc(x,y,r+1*dpr,0,7);ctx.fill();ctx.fillStyle=big?'#f4f7fa':'#c9d4de';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+    else{const r=Math.max(1.6*dpr,Math.min(cell*.35,3.5*dpr));ctx.fillStyle='#0a0f16';ctx.beginPath();ctx.arc(x,y,r+1*dpr,0,7);ctx.fill();ctx.fillStyle=lit?'#ffe6a6':big?'#f4f7fa':'#c9d4de';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
     if(ct.port){const rr=isCap?Math.max(2.5*dpr,Math.min(cell*.6,5*dpr))+3*dpr:Math.max(1.6*dpr,Math.min(cell*.35,3.5*dpr))+2.4*dpr;   // ports: blue ring
       ctx.strokeStyle='rgba(95,200,255,.95)';ctx.lineWidth=1.3*dpr;ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.stroke()}
     const show=isCap?view.z>=1.8||k*S>=6:big?view.z>=2.6:view.z>=4.2;
     if(show){const fs=Math.round((isCap?10.5:9.5)*dpr);ctx.font=`${isCap?600:500} ${fs}px "IBM Plex Sans",system-ui,sans-serif`;
-      ctx.lineWidth=3*dpr;ctx.strokeStyle='rgba(6,10,16,.85)';ctx.strokeText(ct.name,x,y+5*dpr);ctx.fillStyle=isCap?'#ffffff':'#d5dee7';ctx.fillText(ct.name,x,y+5*dpr)}}
+      ctx.lineWidth=3*dpr;ctx.strokeStyle='rgba(6,10,16,.85)';ctx.strokeText(ct.name,x,y+5*dpr);ctx.fillStyle=isCap?'#ffffff':lit?'#ffe6a6':'#d5dee7';ctx.fillText(ct.name,x,y+5*dpr)}}
   ctx.textBaseline='middle';
   // labels
   ctx.textAlign='center';ctx.textBaseline='middle';
@@ -1265,7 +1347,8 @@ function draw(){
 function legend(){
   const al=G.alliances.filter(a=>a.alive);
   $('#legend').innerHTML=`<span><em style="background:${HOME_COLOR}"></em>You: ${esc(G.countries[G.playerCountry].name)}</span>`+al.map(a=>`<span><em style="background:${allyColor(a)}"></em>${esc(a.name)}${a.id===G.playerAlliance?' (your allies)':''}</span>`).join('')+
-   '<span><em style="border:1.5px solid #5fc8ff;border-radius:50%;background:none"></em>port (shipyard)</span>'+(G.started?'<span><em style="background:repeating-linear-gradient(45deg,#777 0 2px,#333 2px 4px)"></em>occupied streets</span><span><em style="width:14px;height:0;border-top:2px dashed #dbe6f0;background:none"></em>sea landing</span>':'')+(G.showPower!==false?'<span><em style="background:#0a1520;border:1px solid #8aa;width:14px"></em>strength: combat power, bar vs. strongest nation</span>':'');
+   '<span><em style="border:1.5px solid #5fc8ff;border-radius:50%;background:none"></em>port (shipyard)</span>'+
+   '<span><em style="background:radial-gradient(circle,#fff0be 0,#ffc85f 45%,transparent 75%);border-radius:50%;width:14px;height:14px"></em>bright spot (tap a city to invest)</span>'+(G.started?'<span><em style="background:repeating-linear-gradient(45deg,#777 0 2px,#333 2px 4px)"></em>occupied streets</span><span><em style="width:14px;height:0;border-top:2px dashed #dbe6f0;background:none"></em>sea landing</span>':'')+(G.showPower!==false?'<span><em style="background:#0a1520;border:1px solid #8aa;width:14px"></em>strength: combat power, bar vs. strongest nation</span>':'');
 }
 
 /* ====================== input (mouse, touch, pinch) ====================== */
@@ -1297,14 +1380,14 @@ window.addEventListener('keydown',e=>{if((e.key==='s'||e.key==='S')&&!e.ctrlKey&
 function hover(e){if(!$('#pop').hidden){$('#tip').hidden=true;return}const i=cellAt(e.clientX,e.clientY);showTip(e,i)}
 function showTip(e,i){const tip=$('#tip');if(i<0||G.owner[i]<0){tip.hidden=true;return}
   const o=G.countries[G.owner[i]],og=G.countries[WD.origin[i]];const al=G.alliances[o.alliance];
-  const ci=WD.cityAt[i],nc=nearestCity(i);const place=ci>=0?`<b>${WD.cities[ci].port?'Port':'City'} of ${esc(WD.cities[ci].name)}</b> · ${WD.cities[ci].pop}M people`:nc.ct&&nc.d<=WD.W/24?`${esc(districtName(i))} district, ${nc.d<=1.5?'':'outskirts of '}${esc(nc.ct.name)}`:`${esc(districtName(i))} district`;
+  const ci=WD.cityAt[i],nc=nearestCity(i);const place=ci>=0?`<b>${WD.cities[ci].port?'Port':'City'} of ${esc(WD.cities[ci].name)}</b> · ${(WD.cities[ci].pop+(G.talent?G.talent[ci]:0)).toFixed(1)}M people<br><span style="color:#ffe6a6">${brightTier(brightOf(ci))} · brightness ${Math.round(brightOf(ci))}</span>`:nc.ct&&nc.d<=WD.W/24?`${esc(districtName(i))} district, ${nc.d<=1.5?'':'outskirts of '}${esc(nc.ct.name)}`:`${esc(districtName(i))} district`;
   tip.innerHTML=`<div class="st">${esc(streetName(i))}</div><div>${place}</div><div class="muted">${esc(og.name)}</div>`+
    (o.id!==og.id?`<div style="color:var(--red)">Occupied by ${esc(o.name)}</div>`:'')+`<div class="muted"><span class="sw" style="background:${allyColor(al)}"></span> ${esc(al.name)}</div>`;
   const r=cv.parentElement.getBoundingClientRect();tip.hidden=false;
   let x=e.clientX-r.left+14,y=e.clientY-r.top+14;if(x+250>r.width)x=Math.max(4,x-270);if(y+90>r.height)y=Math.max(4,y-100);
   tip.style.left=x+'px';tip.style.top=y+'px';
   if(e.pointerType!=='mouse'){clearTimeout(showTip.t);showTip.t=setTimeout(()=>tip.hidden=true,2500)}}
-function tapCell(i,e){if(i<0||G.owner[i]<0){hidePop();return}
+function tapCell(i,e){i=snapCity(i);if(i<0||G.owner[i]<0){hidePop();return}
   const prev=G.countries[G.sel],nc=G.countries[G.owner[i]];
   if(G.started&&!G.over&&!G.autopilot&&prev&&prev.alive&&prev.alliance===G.playerAlliance&&nc.alive&&atWar(G.playerAlliance,nc.alliance)&&linkOf(prev.id,nc.id)){
     prev.order=nc.id;addLog(`${prev.name} ordered to attack ${nc.name}.`,'p');toast(`${prev.name} will attack ${nc.name}`);chooseTargetsPreview();save();
@@ -1333,6 +1416,15 @@ function showPop(i,e){
   }
   if(G.started)acts+=`<button class="btn" data-pa="intel">Details</button>`;
   const cityI=WD.cityAt[i];
+  let dev='';
+  if(cityI>=0&&G.dev){const b=brightOf(cityI),d=G.dev[cityI],ct=WD.cities[cityI],ours=c.alliance===pa&&!G.autopilot;
+    const pts=brightPts(b),share=c.brightPts>0?pts/c.brightPts:0;
+    dev=`<div class="dev"><div class="hd"><span class="${b>=BRIGHT_MIN?'glow':''}">${b>=BRIGHT_MIN?'✦ ':''}${brightTier(b)}</span><span class="mono small">brightness ${Math.round(b)}</span></div>
+      <div class="brightbar"><i style="width:${Math.min(100,b)}%"></i></div>
+      <div class="small muted">${(ct.pop+G.talent[cityI]).toFixed(1)}M people${G.talent[cityI]>=.05?` (+${G.talent[cityI].toFixed(1)}M attracted)`:''} · income ×${(1+Math.max(0,b-20)/80).toFixed(2)}</div>
+      ${d.map((v,j)=>`<div class="devrow"><span>${DEV_KEYS[j]}</span><div class="bar"><i style="width:${v}%;background:#e8c46a"></i></div><b class="mono">${Math.round(v)}</b>${G.started&&ours?`<button class="btn sm" data-inv="${j}" ${canInvest(cityI,j)?'':'disabled'} title="Costs ${fmtMoney(investCost(c,cityI,j))} of ${esc(c.name)}'s economy">+${investGain(cityI,j).toFixed(1)}</button>`:''}</div>`).join('')}
+      <p class="small muted" style="margin:6px 0 0">${b>=BRIGHT_MIN?`Gives ${esc(c.name)} about +${Math.round((innov(c)-1)*share*100)}% combat power (its bright spots give ×${innov(c).toFixed(2)} in all), plus research every month.`:`Reach brightness ${BRIGHT_MIN} to make it a bright spot: it then boosts ${esc(c.name)}'s combat power and research.`}
+      ${G.started&&ours?` Each investment costs ${(investCost(c,cityI,d.indexOf(Math.min(...d)))/c.econ*100).toFixed(1)}–${(Math.max(...[0,1,2].map(j=>investCost(c,cityI,j)))/c.econ*100).toFixed(1)}% of ${esc(c.name)}'s economy, more as a field develops. One per field per month.`:G.started&&!G.autopilot?' Only the alliance that holds it can invest here: capture it to make it yours.':''}</p></div>`}
   pop.style.setProperty('--pc',c.id===G.playerCountry?HOME_COLOR:allyColor(al));
   pop.innerHTML=`<button class="x" data-pa="close" aria-label="Close">×</button>
     <div class="small muted">${esc(REGIONS.find(r=>r.key===c.region).name)} · capital ${esc(c.capName)}</div>
@@ -1341,8 +1433,11 @@ function showPop(i,e){
     <p style="margin:4px 0">${rel}${c.alive?'':' <span class="pill war">annexed</span>'}</p>
     <p class="small muted" style="margin:6px 0 0">${cityI>=0?'City of '+esc(WD.cities[cityI].name):esc(streetName(i))}${og.id!==c.id?` · occupied ${esc(og.name)} land`:''}</p>
     ${G.started&&c.alive?`<p class="small mono muted" style="margin:4px 0 0">army ${fmt(c.army)}${c.coastCells?' · fleet '+fmt(c.navy||0):''} · ${c.cells} streets · ${c.fp}</p>`:''}
+    ${dev}
     ${acts?`<div class="row">${acts}</div>`:''}`;
   pop.hidden=false;placePop();
+  pop.querySelectorAll('[data-inv]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const j=+b.dataset.inv;if(!canInvest(cityI,j))return;
+    const own=G.countries[G.owner[WD.cities[cityI].cell]],e0=own.econ;const r=invest(cityI,j);toast(`${DEV_KEYS[j]} in ${WD.cities[cityI].name} +${r.g.toFixed(1)} · cost ${(r.cost/e0*100).toFixed(1)}% of ${own.name}'s economy`);save();refreshUI();needDraw=true;showPop(i)});
   pop.querySelectorAll('[data-pa]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const a=b.dataset.pa;
     if(a==='close')hidePop();
     else if(a==='intel'){hidePop();setTab('intel');if(window.innerWidth<=820)$('#side').scrollIntoView({behavior:'smooth'})}
@@ -1525,11 +1620,14 @@ function renderIntel(el){
   let h=wealthTable()+`<div class="card ${isHome?'home':c.alliance===pa?'you':''}"><div class="small muted">${esc(reg.name)}</div><h2>${isHome?`<span class="sw" style="background:${HOME_COLOR}"></span> `:''}${esc(c.name)}${isHome?' <span class="pill home">your home nation</span>':''}${c.alive?'':' <span class="pill war">annexed</span>'}</h2>
     <p class="small"><span class="sw" style="background:${allyColor(al)}"></span> ${esc(al.name)} ${c.alliance===pa?'<span class="pill you">your alliance</span>':atWar(pa,c.alliance)?'<span class="pill war">at war</span>':'<span class="pill peace">at peace</span>'}</p></div>`;
   if(c.alive)h+=`<dl class="kv"><dt>Army</dt><dd>${fmt(c.army)}</dd><dt>Combat power</dt><dd>${fmt(pw(c))}</dd><dt>Fleet</dt><dd>${c.coastCells?`${fmt(c.navy||0)} · ${c.ports||0} port${c.ports===1?'':'s'}${blueWater(c)?' · blue-water':''} · ${Math.round(navShare(c)*100)}% of military`:'none (landlocked)'}</dd><dt>Economy</dt><dd>${fmt(c.econ)} (income ${(c.lastIncome||0).toFixed(1)}/mo)</dd>
-    <dt>Science</dt><dd>${c.sci.toFixed(2)} (×${tm(c).toFixed(2)} in battle)</dd>${c.lastConv?`<dt>Weapons program</dt><dd>+${fmt(c.lastConv)} troops/mo from science</dd>`:''}
+    <dt>Science</dt><dd>${c.sci.toFixed(2)} (×${tm(c).toFixed(2)} in battle)</dd><dt>Innovation</dt><dd>×${innov(c).toFixed(2)} power · ${c.brightN||0} bright spot${c.brightN===1?'':'s'}${c.lastBrightSci?` · +${c.lastBrightSci.toFixed(3)} sci/mo`:''}</dd>${c.lastConv?`<dt>Weapons program</dt><dd>+${fmt(c.lastConv)} troops/mo from science</dd>`:''}
     <dt>Capital</dt><dd>${esc(c.capName)}</dd><dt>Economy type</dt><dd>${NE(c).name}</dd><dt>Foreign policy</dt><dd>${c.fp}</dd><dt>Status</dt><dd>${esc(statusOf(c))}</dd></dl>
     <p class="muted small">${FP_DESC[c.fp]}</p>`;
   const held=WD.cities.filter(ct=>G.owner[ct.cell]===c.id).sort((a,b)=>b.pop-a.pop);
-  if(c.alive)h+=`<h3>Cities held (${held.length})</h3><p class="small">${held.map(ct=>esc(ct.name)+(ct.port?' ⚓':'')+(ct.cell===c.capital?' ★':'')).join(' · ')||'<span class="muted">None</span>'}</p>`;
+  if(c.alive)h+=`<h3>Cities held (${held.length})</h3><p class="small">${held.map(ct=>esc(ct.name)+(ct.port?' ⚓':'')+(ct.cell===c.capital?' ★':'')+(brightOf(WD.cityAt[ct.cell])>=BRIGHT_MIN?' ✦':'')).join(' · ')||'<span class="muted">None</span>'}</p>`;
+  if(c.alive&&G.dev){const bs=held.map(ct=>WD.cityAt[ct.cell]).sort((a,b)=>brightOf(b)-brightOf(a)).slice(0,8);
+    h+=`<h3>Bright spots</h3><p class="small muted">Tap a city on the map to invest in its education, science and tech. Bright spots (40+) raise combat power, research and income.</p><div class="list">${bs.map(k=>{const b=brightOf(k),d=G.dev[k];
+      return`<div class="li" style="cursor:default"><span class="sw" style="background:${b>=BRIGHT_MIN?'#ffe6a6':'#556'};border-radius:50%"></span><div class="nm">${esc(WD.cities[k].name)}<div class="sub">${brightTier(b)} · edu ${Math.round(d[0])} · sci ${Math.round(d[1])} · tech ${Math.round(d[2])}</div></div><b class="mono">${Math.round(b)}</b></div>`}).join('')||'<p class="small muted">No cities.</p>'}</div>`}
   if(c.alive){const rank=cs.filter(x=>x.alive).sort((a,b)=>(b.lastIncome||0)-(a.lastIncome||0)).indexOf(c)+1;const rec=smartSplit(c,'war');const cur=polOf(c);
     h+=`<h3>Wealth</h3><dl class="kv"><dt>Total wealth</dt><dd>${fmtMoney(totalWealth(c))}</dd><dt>Class</dt><dd>${wealthClass(c)} (#${rank} by income of ${cs.filter(x=>x.alive).length})</dd><dt>Income</dt><dd>${(c.lastIncome||0).toFixed(1)}/mo · ${wealthRatio(c).toFixed(2)}× world average</dd>
       <dt>Population</dt><dd>${fmtPop(c.popNow||c.pop)}</dd><dt>Income per person</dt><dd>${perCapita(c).toFixed(2)}× average</dd>
@@ -1591,6 +1689,9 @@ function renderWorld(el){
     else rel=(G.truce[wkey(a.id,pa)]||0)>G.turn?'<span class="pill peace">truce</span>':'<span class="pill peace">peace</span>';
     h+=`<tr><td><span class="sw" style="background:${allyColor(a)}"></span> ${esc(a.name)}<div class="bar" style="margin-top:4px"><i style="width:${sh}%;background:${allyColor(a)}"></i></div></td><td class="n">${sh.toFixed(1)}%<div class="small muted">${t[a.id]||0} st.</div></td><td class="n">${fmt(alliancePower(a.id))}</td><td>${rel}</td></tr>`}
   h+='</table>';
+  if(G.dev){const top=WD.cities.map((ct,k)=>k).filter(k=>G.owner[WD.cities[k].cell]>=0).sort((a,b)=>brightOf(b)-brightOf(a)).slice(0,12);
+    h+=`<h3>World's brightest cities</h3><table><tr><th>City</th><th>Held by</th><th style="text-align:right">Brightness</th></tr>${top.map(k=>{const o=G.countries[G.owner[WD.cities[k].cell]];
+      return`<tr><td>✦ ${esc(WD.cities[k].name)}<div class="small muted">${brightTier(brightOf(k))}</div></td><td><span class="sw" style="background:${o.id===G.playerCountry?HOME_COLOR:allyColor(o.alliance)}"></span> ${esc(o.name)}</td><td class="n">${Math.round(brightOf(k))}</td></tr>`}).join('')}</table>`}
   if(!G.over){
     h+=`<h3>Diplomacy</h3>`;
     const others=al.filter(a=>a.id!==pa);
@@ -1623,6 +1724,7 @@ function renderGuide(el){
     <li><b>Click any nation</b> to see its name, alliance and capital, and to declare war, offer peace or launch an attack from that card. You can even declare war on one of your own allies: it gets expelled and your alliance fractures by foreign policy.</li>
     <li><b>Orders:</b> tap one of your nations, then an enemy (or tap an enemy and press <i>Send</i>). Several members hitting one target split its defence, so focused attacks win.</li>
     <li><b>Cities:</b> every capital and city on the map is a real one. Cities are worth several times a normal street in income, and capitals hold out until their nation is half conquered.</li>
+    <li><b>Bright spots:</b> the glowing cities are real-world centres of education, science and tech (New York, San Francisco, London, Tokyo, Singapore, Seoul and more). Tap any city your alliance holds and invest in its <i>Education</i>, <i>Science</i> or <i>Tech</i> (paid from the owner's economy, one investment per field per month, dearer as the city develops). At brightness 40 a city becomes a bright spot: it attracts people (more income), adds research every month and multiplies its nation's combat power (up to ×1.6 in all). The brighter, the bigger the boost. Captured cities lose talent as people flee. Computer nations invest too.</li>
     <li><b>Streets:</b> every square on the map is a street block. Fronts take them one by one. Hover or tap any square to see its street name.</li>
     <li><b>Surrender:</b> a nation surrenders when its capital falls or it drops below ${Math.round(G.settings.cap*100)}% of its home streets. Its land goes to the conqueror.</li>
     <li><b>Betrayal:</b> any nation may backstab its alliance. The rest fracture by foreign policy (Loyalist, Pragmatist, Opportunist, Isolationist). You can betray too, in the World tab.</li>
@@ -1669,17 +1771,17 @@ function renderSetupInfo(){
   legend();syncPow();needDraw=true;
 }
 ['#sMap','#sCountries','#sAlliances'].forEach(s=>$(s).onchange=generate);
-['#sEcon','#sMil','#sFp','#sLen','#sWin','#sCap','#sClock'].forEach(s=>$(s).onchange=()=>{descs();G.settings=readSettings()});
+['#sEcon','#sMil','#sFp','#sLen','#sWin','#sCap','#sClock'].forEach(s=>$(s).onchange=()=>{descs();G.settings=keepSettings()});
 $('#sMyEcon').onchange=descs;
 function syncDiff(){document.querySelectorAll('#sDiff button').forEach(b=>{const on=b.dataset.d===diffSel;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});$('#dDiff').textContent=DIFF[diffSel].desc}
-$('#sDiff').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;diffSel=b.dataset.d;syncDiff();if(G&&!G.started)G.settings=readSettings()};
+$('#sDiff').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;diffSel=b.dataset.d;syncDiff();if(G&&!G.started)G.settings=keepSettings()};
 syncDiff();
 $('#bNewMap').onclick=generate;
 $('#bReassign').onclick=()=>{assignPlayer();G.dirty=true;renderSetupInfo()};
 $('#bStart').onclick=startGame;
 function startGame(){
   G.countries[G.playerCountry].econType=$('#sMyEcon').value;G.econChanged=-99;
-  G.settings=readSettings();G.started=true;G.turn=0;G.elapsed=0;G.speed=1;G.running=false;
+  G.settings=keepSettings();G.started=true;G.turn=0;G.elapsed=0;G.speed=1;G.running=false;
   if(!FPD().peace)for(let i=0;i<G.alliances.length;i++)for(let j=i+1;j<G.alliances.length;j++)declareWar(i,j,true);
   const me=G.countries[G.playerCountry];
   addLog(`Campaign begins. You command the ${G.alliances[G.playerAlliance].name} from ${me.name}.`,'p big');
