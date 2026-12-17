@@ -826,7 +826,7 @@ function step(){
   capitulations(hits);
   brightTick();
   diplomacy();
-  betrayals();
+  betrayals();uprisings();
   checkEnd();
   G.dirty=true;
 }
@@ -1154,7 +1154,7 @@ function landTotal(){let n=0;for(const c of G.countries)n+=c.cells;return n}
 // not enough: you then have to turn on your allies and take their land too.
 const nationShare=()=>{const me=G.countries[G.playerCountry];return me&&me.alive?me.cells/Math.max(1,landTotal())*100:0};
 function checkEnd(){
-  if(G.over)return;const t=allianceCells(),tot=landTotal(),goal=Math.min(99,G.settings.win)-1e-9;
+  if(G.over||G.freeplay)return;const t=allianceCells(),tot=landTotal(),goal=Math.min(99,G.settings.win)-1e-9;
   if(nationShare()>=goal){endGame('victory',G.playerAlliance);return}
   const alive=G.alliances.filter(a=>a.alive);
   for(const a of alive){if(a.id===G.playerAlliance)continue;if((t[a.id]||0)/tot*100>=goal||alive.length===1){endGame('loss',a.id);return}}
@@ -1178,8 +1178,56 @@ function endGame(kind,winner){
   const myPct=(myN/Math.max(1,tot)*100).toFixed(1);
   const msg=kind==='victory'?`Your nation <b>${esc(me.name)}</b> rules the world with ${myPct}% of it.`:kind==='defeat'?'Your alliance has been destroyed.':winner===G.playerAlliance?`Time ran out before <b>${esc(me.name)}</b> could take the world. Your alliance holds the most land, but your own nation has only ${myPct}%.`:`The <b>${esc(W.name)}</b> won the war.`;
   addLog(`${title}: ${kind==='victory'?me.name:W?W.name:''}`,'big');
-  notify(title,`<p>${msg}</p><p class="muted small">${dateStr(G.turn)} · ${fmtClock(G.elapsed)} played</p><table>${rows}</table>`,[{label:'Keep looking',fn:()=>{}},{label:'New game',cls:'primary',fn:()=>newGamePrompt(true)}]);
+  const btns=[{label:'Keep looking',fn:()=>{}},{label:'New game',cls:'primary',fn:()=>newGamePrompt(true)}];
+  if(kind!=='defeat'&&me&&me.alive)btns.splice(1,0,{label:'Keep playing',cls:'primary',fn:()=>startFreeplay()});
+  notify(title,`<p>${msg}</p><p class="muted small">${dateStr(G.turn)} · ${fmtClock(G.elapsed)} played</p><table>${rows}</table>${kind!=='defeat'?'<p class="small muted">Choose <b>Keep playing</b> to carry on in this world with no clock and no end. You can free conquered nations, face uprisings, invest in cities and fight on.</p>':''}`,btns);
   save();
+}
+
+/* ---------- free play: the world goes on after the war is decided ---------- */
+function startFreeplay(){
+  if(!G.over)return;
+  G.freeplay={since:G.turn,result:G.over.kind};G.over=null;G.allyPhase=true;
+  if(G.uprisings===undefined)G.uprisings=true;
+  addLog('Free play: the clock is off and the world goes on.','p big');
+  G.running=true;G.speed=G.speed||1;syncSpeed();G.dirty=true;save();refreshUI();setTab('world');
+  toast('Free play. Open the World tab to free nations or start uprisings.');
+}
+// former nations whose homeland your nation now holds, with how much of it and whether you hold the capital
+function freeable(){
+  const me=G.playerCountry,org=WD.origin,own=G.owner,n=new Array(G.countries.length).fill(0);
+  for(let i=0;i<own.length;i++)if(own[i]===me&&org[i]>=0&&org[i]!==me)n[org[i]]++;
+  return G.countries.filter(c=>!c.alive&&c.id!==me&&n[c.id]>0&&own[c.capital]===me).map(c=>({c,n:n[c.id]})).sort((a,b)=>b.n-a.n);
+}
+// bring a conquered nation back to life on the homeland streets you hold. hostile: it rises up and is at war with you
+function releaseNation(D,hostile){
+  const me=G.countries[G.playerCountry],pa=G.playerAlliance,org=WD.origin,own=G.owner;
+  if(D.alive||own[D.capital]!==me.id)return false;
+  let n=0;for(let i=0;i<own.length;i++)if(own[i]===me.id&&org[i]===D.id){own[i]=D.id;G.cap[i]=G.turn;n++}
+  if(!n)return false;
+  const frac=n/Math.max(1,me.cells);
+  D.alive=true;D.order=-1;D.target=-1;delete D.ownPol;D.lastConv=0;
+  D.army=Math.max(me.army*frac*(hostile?1.4:.6),5);D.navy=(me.navy||0)*frac*(hostile?.6:.3);
+  D.econ=Math.max(D.econ||0,me.econ*frac*.8);D.sci=Math.max(1,me.sci*(hostile?.85:.7));
+  if(hostile){me.army=Math.max(0,me.army-D.army*.3)}
+  D.alliance=createAlliance(D,hostile?'accord':'indep');
+  if(hostile){G.alliances[D.alliance].name=`${D.name} Uprising`;declareWar(D.alliance,pa,true)}
+  else{G.truce[wkey(D.alliance,pa)]=G.turn+24}
+  computeLinks();updateCounts();G.dirty=true;needDraw=true;
+  addLog(hostile?`${D.name} rose up and declared independence from ${me.name}. ${n} streets in revolt.`:`${me.name} granted ${D.name} its independence. ${n} streets handed back.`,hostile?'bad big':'p big');
+  return true;
+}
+// in free play, conquered nations sometimes rise up on their own so the world never goes quiet
+function uprisings(){
+  if(!G.freeplay||G.uprisings===false)return;
+  const pa=G.playerAlliance,warring=G.alliances.some(a=>a.alive&&a.id!==pa&&atWar(a.id,pa));
+  const sh=nationShare();if(sh<50)return;
+  if(G.turn-(G.lastUprising||G.freeplay.since)<(warring?36:12))return;
+  if(rnd()>(warring?.02:.06)*(sh/100))return;
+  const list=freeable().filter(x=>x.n>=Math.max(4,x.c.origCells*.4));if(!list.length)return;
+  const D=list[(rnd()*Math.min(list.length,8))|0].c;
+  if(releaseNation(D,true)){G.lastUprising=G.turn;
+    notify('Uprising',`<p><b>${esc(D.name)}</b> has risen up against your rule and declared independence. Its capital ${esc(D.capName)} is in rebel hands.</p><p class="small muted">Crush it, or offer peace from the World tab. Turn uprisings off in the World tab.</p>`)}
 }
 
 /* ====================== naming ====================== */
@@ -1466,8 +1514,8 @@ document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textar
 $('#btnMenu').onclick=()=>{
   const wasRunning=G.running;G.running=false;syncSpeed();
   notify('Game menu',`<p class="small">Saved automatically to this browser · ${dateStr(G.turn)} · seed ${G.seed}</p>
-    <dl class="kv"><dt>Difficulty</dt><dd>${DIF().name}</dd><dt>Economy</dt><dd>${ECOND().name}</dd><dt>Doctrine</dt><dd>${MILD().name}</dd><dt>Foreign policy</dt><dd>${FPD().name}</dd><dt>Victory</dt><dd>Your nation holds ${G.settings.win}% of the world</dd><dt>Time limit</dt><dd>${G.settings.len} min</dd></dl>`,
-    [{label:'New game',cls:'danger',fn:()=>newGamePrompt()},{label:'Resume',cls:'primary',fn:()=>{if(wasRunning){G.running=true;syncSpeed()}}}]);
+    <dl class="kv"><dt>Difficulty</dt><dd>${DIF().name}</dd><dt>Economy</dt><dd>${ECOND().name}</dd><dt>Doctrine</dt><dd>${MILD().name}</dd><dt>Foreign policy</dt><dd>${FPD().name}</dd><dt>Victory</dt><dd>Your nation holds ${G.settings.win}% of the world</dd><dt>Time limit</dt><dd>${G.freeplay?'Off (free play)':G.settings.len+' min'}</dd></dl>`,
+    [{label:'New game',cls:'danger',fn:()=>newGamePrompt()},...(G.over&&G.over.kind!=='defeat'&&G.countries[G.playerCountry].alive?[{label:'Keep playing',fn:()=>startFreeplay()}]:[]),{label:'Resume',cls:'primary',fn:()=>{if(wasRunning){G.running=true;syncSpeed()}}}]);
 };
 function newGamePrompt(skip){
   const go=()=>{store.del();G=null;showSetup(true)};
@@ -1485,10 +1533,10 @@ function refreshUI(){
   if(!G||!G.started)return;
   $('#hDate').textContent=dateStr(G.turn);
   {const d=G.settings.difficulty||'medium';const h=$('#hDiff');h.textContent=DIF().name;h.className='pill d-'+d}
-  $('#hShare').textContent=shareOf(G.playerAlliance).toFixed(1)+'%';$('#hNation').textContent=nationShare().toFixed(1)+'% / '+G.settings.win+'%';
+  $('#hShare').textContent=shareOf(G.playerAlliance).toFixed(1)+'%';$('#hNation').textContent=nationShare().toFixed(1)+'%'+(G.freeplay?'':' / '+G.settings.win+'%');
   updateClock();legend();renderPanel();syncSpeed();if(popCell>=0&&!$('#pop').hidden&&G.owner[popCell]>=0)showPop(popCell);
 }
-function updateClock(){const left=G.settings.len*60000-G.elapsed;$('#hClock').textContent=fmtClock(left)+' left';$('#hClockWrap').classList.toggle('warn',left<5*60000)}
+function updateClock(){if(G.freeplay){$('#hClock').textContent='Free play · '+fmtClock(G.elapsed);$('#hClockWrap').classList.remove('warn');return}const left=G.settings.len*60000-G.elapsed;$('#hClock').textContent=fmtClock(left)+' left';$('#hClockWrap').classList.toggle('warn',left<5*60000)}
 
 let dragging=null;   // the range slider the player is holding right now
 addEventListener('pointerdown',e=>{if(e.target.matches&&e.target.matches('input[type=range]'))dragging=e.target},true);
@@ -1704,7 +1752,15 @@ function renderWorld(el){
     if(myMem.length<2)h+='<p class="small muted">You need at least one ally before you can betray anyone.</p>';
     else h+=`<div class="row"><button class="btn sm danger" data-betray="new">Break away and found a new bloc</button>${others.map(a=>`<button class="btn sm danger" data-betray="${a.id}">Defect to ${esc(a.name)}</button>`).join('')}</div>`;
   }
+  if(G.freeplay&&!G.over){const fl=freeable();let f='';
+    f+=`<h3>Free play</h3><p class="small muted">The war is decided, but the world goes on. Free a conquered nation to give it back its homeland, or let it rise up to fight you again.</p>
+    <label class="row small" style="gap:8px;margin:6px 0"><input type="checkbox" id="fpUp" ${G.uprisings!==false?'checked':''}> Conquered nations may rise up on their own</label>`;
+    f+=fl.length?`<div class="list" style="max-height:320px;overflow:auto">${fl.slice(0,40).map(({c,n})=>`<div class="li" style="cursor:default;grid-template-columns:1fr auto auto"><div class="nm">${esc(c.name)}<div class="sub">${n} of ${c.origCells} home streets · capital ${esc(c.capName)}</div></div><button class="btn sm" data-free="${c.id}">Free</button><button class="btn sm danger" data-rebel="${c.id}">Uprising</button></div>`).join('')}</div>`:'<p class="small muted">No conquered nation\'s capital is in your hands right now.</p>';h=f+h}
   el.innerHTML=h;
+  {const u=el.querySelector('#fpUp');if(u)u.onchange=()=>{G.uprisings=u.checked;save()}}
+  el.querySelectorAll('[data-free]').forEach(b=>b.onclick=()=>{const D=G.countries[+b.dataset.free];if(releaseNation(D,false)){toast(`${D.name} is free`);save();refreshUI()}});
+  el.querySelectorAll('[data-rebel]').forEach(b=>b.onclick=()=>{const D=G.countries[+b.dataset.rebel];
+    notify(`Start an uprising in ${D.name}?`,`<p><b>${esc(D.name)}</b> takes back its homeland streets you hold and goes to war with you at once, with a fresh army.</p>`,[{label:'Cancel',fn:()=>{}},{label:'Uprising',cls:'danger',fn:()=>{if(releaseNation(D,true)){save();refreshUI()}}}])});
   el.querySelectorAll('[data-war]').forEach(b=>b.onclick=()=>{const id=+b.dataset.war;const tr=(G.truce[wkey(id,pa)]||0)>G.turn;
     notify('Declare war?',`<p>Declare war on the <b>${esc(G.alliances[id].name)}</b>?${tr?' This breaks an active truce.':''}</p>`,[{label:'Cancel',fn:()=>{}},{label:'Declare war',cls:'danger',fn:()=>{declareWar(pa,id);refreshUI()}}])});
   el.querySelectorAll('[data-peace]').forEach(b=>b.onclick=()=>playerOfferPeace(+b.dataset.peace));
@@ -1726,6 +1782,7 @@ function renderGuide(el){
     <li><b>Cities:</b> every capital and city on the map is a real one. Cities are worth several times a normal street in income, and capitals hold out until their nation is half conquered.</li>
     <li><b>Bright spots:</b> the glowing cities are real-world centres of education, science and tech (New York, San Francisco, London, Tokyo, Singapore, Seoul and more). Tap any city your alliance holds and invest in its <i>Education</i>, <i>Science</i> or <i>Tech</i> (paid from the owner's economy, one investment per field per month, dearer as the city develops). At brightness 40 a city becomes a bright spot: it attracts people (more income), adds research every month and multiplies its nation's combat power (up to ×1.6 in all). The brighter, the bigger the boost. Captured cities lose talent as people flee. Computer nations invest too.</li>
     <li><b>Streets:</b> every square on the map is a street block. Fronts take them one by one. Hover or tap any square to see its street name.</li>
+    <li><b>Keep playing:</b> after you win, or when time runs out, choose <i>Keep playing</i> to stay in the world with no clock. Free conquered nations or start uprisings from the World tab, and conquered nations may rise up on their own.</li>
     <li><b>Surrender:</b> a nation surrenders when its capital falls or it drops below ${Math.round(G.settings.cap*100)}% of its home streets. Its land goes to the conqueror.</li>
     <li><b>Betrayal:</b> any nation may backstab its alliance. The rest fracture by foreign policy (Loyalist, Pragmatist, Opportunist, Isolationist). You can betray too, in the World tab.</li>
     <li><b>Navy:</b> coastal nations spend part of their military money on ships (automatic by default; set it yourself under Navy in Command). Ports, the coastal cities ringed in blue on the map, are shipyards: every port a nation holds makes its ships cheaper, so they are worth capturing. On every front that crosses water the fleets fight for sea control. The side that controls the sea lands its troops at full strength and takes streets quickly, while troops with no fleet behind them land at a fraction of their strength. A <i>blue-water</i> fleet (it holds a port and is at least ¾ the size of the average coastal fleet) can also invade coasts about three times farther away across open ocean. Landings show as dashed arrows, and the Intel tab shows each sea front's sea control.</li>
@@ -1802,7 +1859,7 @@ function frame(now){
   if(G&&G.started&&!G.over){
     const clockRuns=!document.hidden&&(G.settings.clock==='strict'||(G.running&&!modalOpen));
     if(clockRuns)G.elapsed+=dt;
-    if(G.elapsed>=G.settings.len*60000){endGame('time');refreshUI()}
+    if(!G.freeplay&&G.elapsed>=G.settings.len*60000){endGame('time');refreshUI()}
     if(G.running&&!modalOpen){acc+=dt*G.speed;
       if(acc>=BASE_TURN_MS){acc=Math.min(acc-BASE_TURN_MS,BASE_TURN_MS);step();refreshUI();if(now-saveT>1500){save();saveT=now}}}
     uiT+=dt;if(uiT>500){uiT=0;updateClock()}
@@ -1823,7 +1880,7 @@ if(load()){
   // restore setup selects so a later "new game" keeps the same choices
   const s=G.settings;diffSel=DIFF[s.difficulty]?s.difficulty:'medium';syncDiff();$('#sMap').value=s.mapSize;$('#sCountries').value=s.countries;$('#sAlliances').value=s.alliances;$('#sEcon').value=s.econ;$('#sMil').value=s.mil;$('#sFp').value=s.fp;$('#sLen').value=s.len;$('#sWin').value=s.win;$('#sCap').value=s.cap;$('#sClock').value=s.clock;
   descs();enterGame();toast(`Progress restored: ${dateStr(G.turn)}. Press a speed button to continue.`);
-  if(G.over)setTimeout(()=>toast('This campaign has ended. Open Game for a new one.'),2800);
+  if(G.over)setTimeout(()=>toast(G.over.kind==='defeat'?'This campaign has ended. Open Game for a new one.':'This campaign has ended. Open Game to keep playing or start a new one.'),2800);
 }else showSetup(true);
 requestAnimationFrame(frame);
 </script>
