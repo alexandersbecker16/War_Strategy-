@@ -981,16 +981,14 @@ function capitulations(hits){
   }
   for(const a of G.alliances){if(a.alive&&!members(a.id).length){a.alive=false;addLog(`The ${a.name} has been wiped off the map.`,'big');
       if(a.id===G.playerAlliance)endGame('defeat')}}
+  // your home nation is gone: the campaign is over, no fleeing to an ally
+  const home=cs[G.playerCountry];if(home&&!home.alive)endGame('defeat');
 }
 function annex(D,A,why){
   const own=G.owner;let n=0;for(let i=0;i<own.length;i++)if(own[i]===D.id){own[i]=A.id;G.cap[i]=G.turn;n++}
   A.army+=D.army*.25;D.army=0;A.navy=(A.navy||0)+(D.navy||0)*.25;D.navy=0;D.alive=false;D.target=-1;D.order=-1;D.cells=0;
   const pa=G.playerAlliance;
   addLog(n?`${D.name} ${why==='capital'?`lost its capital ${D.capName} and `:''}surrendered to ${A.name}. ${n} streets change hands.`:`${D.name} was erased from the map by ${A.name}.`,A.alliance===pa?'p big':D.alliance===pa?'bad big':'big');
-  if(D.id===G.playerCountry){
-    const alt=members(pa).sort((x,y)=>y.cells-x.cells)[0];
-    if(alt){G.playerCountry=alt.id;notify('Your homeland has fallen',`<p>${esc(D.name)} surrendered to ${esc(A.name)}. The government has fled to <b>${esc(alt.name)}</b>, and you still command the ${esc(G.alliances[pa].name)}.</p>`)}
-  }
   updateCounts();
 }
 
@@ -1176,7 +1174,7 @@ function endGame(kind,winner){
   const rows=G.alliances.filter(a=>t[a.id]).sort((x,y)=>t[y.id]-t[x.id]).map(a=>`<tr><td><span class="sw" style="background:${allyColor(a)}"></span> ${esc(a.name)}${a.id===G.playerAlliance?' <span class="pill you">you</span>':''}</td><td class="n">${t[a.id]} streets</td><td class="n">${(t[a.id]/tot*100).toFixed(1)}%</td></tr>`).join('');
   const title=kind==='victory'?'Victory':kind==='defeat'?'Defeat':'The war is over';
   const myPct=(myN/Math.max(1,tot)*100).toFixed(1);
-  const msg=kind==='victory'?`Your nation <b>${esc(me.name)}</b> rules the world with ${myPct}% of it.`:kind==='defeat'?'Your alliance has been destroyed.':winner===G.playerAlliance?`Time ran out before <b>${esc(me.name)}</b> could take the world. Your alliance holds the most land, but your own nation has only ${myPct}%.`:`The <b>${esc(W.name)}</b> won the war.`;
+  const msg=kind==='victory'?`Your nation <b>${esc(me.name)}</b> rules the world with ${myPct}% of it.`:kind==='defeat'?(me&&!me.alive?`Your homeland <b>${esc(me.name)}</b> has fallen. Your war is over.`:'Your alliance has been destroyed.'):winner===G.playerAlliance?`Time ran out before <b>${esc(me.name)}</b> could take the world. Your alliance holds the most land, but your own nation has only ${myPct}%.`:`The <b>${esc(W.name)}</b> won the war.`;
   addLog(`${title}: ${kind==='victory'?me.name:W?W.name:''}`,'big');
   const btns=[{label:'Keep looking',fn:()=>{}},{label:'New game',cls:'primary',fn:()=>newGamePrompt(true)}];
   if(kind!=='defeat'&&me&&me.alive)btns.splice(1,0,{label:'Keep playing',cls:'primary',fn:()=>startFreeplay()});
